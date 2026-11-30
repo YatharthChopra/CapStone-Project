@@ -10,6 +10,7 @@ public class PlayerMovement : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float walkSpeed = 4f;   // was 5: slower so shadows can actually catch her
     [SerializeField] private float crouchSpeed = 2f;   // slower while crouching so sneaking feels different
+    [SerializeField] private float alcoveSpeed = 3f;
     [SerializeField] private float jumpForce = 12f;
     // Jumping is turned off
     // Tick this to bring it back.
@@ -37,6 +38,8 @@ public class PlayerMovement : MonoBehaviour
     public bool IsCrouching { get; private set; }
     public bool IsGrounded { get; private set; }
     public Vector2 MoveInput { get; private set; }   // x = A/D, y = S/W
+
+    public bool InAlcove = false; // this tracks weather the player is in an alcove
 
     // PlayerAnimator turns the squashing off, because it plays a crawl animation instead
     public void SetSquashVisualWhenCrouching(bool squash)
@@ -93,7 +96,7 @@ public class PlayerMovement : MonoBehaviour
     {
         IsGrounded = CheckGrounded();
 
-        float speed = IsCrouching ? crouchSpeed : walkSpeed;
+        float speed = IsCrouching ? crouchSpeed : InAlcove ? alcoveSpeed : walkSpeed; // if the player is crouching is sets the speed to crouchspeed, otherwise if they are in an alcove it becomes the alcove speed.
         if (GravityFlip)
         {
             Vector2 verticalDir = transform.up;
@@ -205,7 +208,11 @@ public class PlayerMovement : MonoBehaviour
         // Box covering the extra space we need to stand back up
         Bounds b = box.bounds;
         float extra = standingSize.y - box.size.y;
+        /*
         Vector2 center = new Vector2(b.center.x, b.max.y + extra / 2f);
+        Vector2 size = new Vector2(b.size.x * 0.9f, extra);
+        */
+        Vector2 center = transform.position + transform.up;
         Vector2 size = new Vector2(b.size.x * 0.9f, extra);
         bool blocked = OverlapsSomethingElse(center, size);
         return !blocked;

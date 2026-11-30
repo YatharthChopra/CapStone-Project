@@ -47,7 +47,9 @@ public class PlayerAnimator : MonoBehaviour
     private float deathTimer;        // counts down while the death animation plays
     private bool gameOverShown;
 
-    private bool isUpsideDown = false; // this tracks if the player is upside down.
+    public bool inAlcove;
+    private float alcoveTimer;
+    public int alcoveProgress;
 
     // The item she carries (PlayerCarry) reads this to know which side to hold it on
     public bool FacingRight { get { return facingRight; } }
@@ -126,6 +128,50 @@ public class PlayerAnimator : MonoBehaviour
         if (transitionTimer <= 0f) transition = NoTransition;
     }
 
+    private void UpdateAlcoveTransition(bool InAlcove)
+    {
+        if (alcoveTimer <= 0f)
+        {
+            if (alcoveProgress == 0)
+            {
+                alcoveTimer = 0.20f;
+            }
+            else if(alcoveProgress == 2)
+            {
+                alcoveTimer = 0.30f;
+            }
+
+        }
+        
+        if (alcoveTimer < 0f) return;
+
+        alcoveTimer -= Time.deltaTime;
+        if (alcoveTimer <= 0f)
+        {
+            if (alcoveProgress == 0) alcoveProgress = 1;
+            else if (alcoveProgress == 2)
+            {
+                alcoveProgress = 0;
+                inAlcove = false;
+                
+                animator.SetBool("InAlcove", false);
+            }
+                    
+        }
+           
+        animator.SetInteger("AlcoveProgress", alcoveProgress);
+    }
+
+    public void EnterAlcove(bool enteringAlcove)
+    {
+        animator.SetBool("InAlcove", enteringAlcove);
+        inAlcove = true;
+        if (!enteringAlcove)
+        {
+            alcoveProgress = 2;
+        }
+    }
+
     private void LateUpdate()
     {
         if (dead)
@@ -151,6 +197,8 @@ public class PlayerAnimator : MonoBehaviour
         float jumpProgress = Mathf.InverseLerp(FullJumpSpeed, -FullJumpSpeed, velocity.y);   // 0 = going up, 1 = coming down
 
         UpdateCrouchTransition(crouching);
+        if (inAlcove) UpdateAlcoveTransition(inAlcove);
+
 
         animator.SetBool("Moving", moving);
         animator.SetInteger("Transition", transition);
@@ -160,15 +208,15 @@ public class PlayerAnimator : MonoBehaviour
         animator.SetFloat("JumpProgress", jumpProgress);
 
         //Checks if player is rotated.
-        /*
+        
         int facingModifier;
-        if (this.transform.eulerAngles.z < 90) 
-        else isUpsideDown = false;
-        */
+        if (this.transform.eulerAngles.z < 90) facingModifier = 1;
+        else facingModifier = -1;
+        
         
 
         // Face the way we're walking
-        if (Mathf.Abs(velocity.x) > FacingSpeed) facingRight = velocity.x > 0f;
+        if (Mathf.Abs(velocity.x) > FacingSpeed) facingRight = velocity.x * facingModifier > 0f;
         spriteRenderer.flipX = spritesFaceRight ? !facingRight : facingRight;
 
         // See-through while hiding (the hiding script also tints her, but only very slightly)
