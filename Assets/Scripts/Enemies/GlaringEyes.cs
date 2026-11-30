@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // The Glaring Eyes enemy
-//   Idle       -> stays in place, looking toward the nearby boxes, then looking the other way,
-//                 switching every few seconds
+//   Idle       -> stays in place, looking left, pausing, then looking right, pausing, over and over
+//                 (the left and right spots are worked out from the nearby boxes)
 //   Distracted -> turned toward a noise ("??"), goes back to Idle after 5 seconds
-//   Staring    -> the player is in its vision ("!!"). It can't attack, but the longer the player
-//                 stays in view the more the detection meter fills. A full meter means game over.
-//                 Goes back to Idle when the player leaves its view.
+//   Staring    -> it has spotted the player ("!!") and stays fixed on them wherever they go, until they hide.
+//                 It can't attack, but the longer the player is in view the more the detection meter fills.
+//                 A full meter means game over.
 // The eyes only react to sound (not light) and never move. They only turn their gaze.
 public class GlaringEyes : EnemyBase
 {
@@ -19,9 +19,6 @@ public class GlaringEyes : EnemyBase
     public State CurrentState { get { return state; } }
 
     [Header("Looking")]
-    [SerializeField] private float lookAtBoxesTime = 4f;    // seconds spent looking toward the boxes
-    [SerializeField] private float lookAwayTime = 3f;       // seconds spent looking the other way
-    [SerializeField] private float turnSpeed = 360f;        // how fast the gaze turns (degrees per second)
     [SerializeField] private float boxSearchRadius = 25f;   // how far to look for boxes to watch
     // Used only if there are no boxes nearby to look at:
     [SerializeField] private bool restFacesRight = false;
@@ -34,27 +31,43 @@ public class GlaringEyes : EnemyBase
     // How much the meter goes up each second on top of Alice's normal detection.
     // The meter is 100, so 15 means about 7 seconds by itself.
     [SerializeField] private float stareDetectionPerSecond = 15f;
-    // After the player leaves its view it keeps staring this long before it calms down (so it does not lose
-    // them the moment they move an inch)
+    // After the player hides it keeps staring at the spot this long before it calms down
     [SerializeField] private float loseSightTime = 1.5f;
 
+    private const float GiveUpDistance = 20f;      // it also gives up if the player gets this far away
+
     private const float MinGazeSeparation = 60f;   // the two looks are always at least this many degrees apart
+    private const float PauseAtSideTime = 2f;      // how long it watches one side before looking to the other
+    private const float CentreHoldTime = 0.5f;     // how long it looks down the middle first, before going left
+    private const float SweepTime = 0.4f;          // seconds to get from one side all the way to the other
+    private const float ConeTurnSpeed = 720f;      // how fast the cone can turn (degrees per second)
+    private const bool ConeShown = true;           // false hides the red cone (the eye still sees the same area)
+
+    // Where the eye is looking while it searches: 0 = left, 0.5 = middle, 1 = right.
+    // The animator picks the picture from this, and the cone is pointed from it, so the two always match.
+    public float LookPosition { get; private set; }
+
+    // A closed eye is blind and deaf. GlaringEyeAnimator opens and closes it (it stays open if there is no animator).
+    private bool eyeOpen = true;
 
     private float stateTimer;
-    private float lostSightTimer;                // Staring: how long the player has been out of view
+    private float lostSightTimer;               // Staring: how long the player has been out of view
     private Vector2 lastSeenPlayerPosition;      // Staring: where it last saw the player
 
-    private Vector2 lookTowardBoxes;   // the direction to the boxes
-    private Vector2 lookAway;          // the same height, but the other side
-    private bool lookingAtBoxes = true;
-    private float gazeTimer;
+    private float leftLookAngle;       // the cone's angle when the eye looks left (degrees)
+    private float sweepAngle;          // how far the cone turns to get from the left look to the right look
+    private float lookTarget;          // the side it is heading to: 0 = left, 1 = right
+    private float pauseTimer;          // time left before it moves again
+
+    protected override bool ShowsConePicture { get { return ConeShown; } }
 
     protected override void Start()
     {
         // The eyes turn smoothly (this goes before base.Start so the first look is set up properly)
-        turnSpeedDegrees = turnSpeed;
+        turnSpeedDegrees = ConeTurnSpeed;
 
         base.Start();
+        SetConeActive(true);
 
         // The drawings (loaded from Resources, so the prefab doesn't need changing)
         if (GetComponent<GlaringEyeAnimator>() == null) gameObject.AddComponent<GlaringEyeAnimator>();
@@ -87,8 +100,19 @@ public class GlaringEyes : EnemyBase
             second = Quaternion.Euler(0f, 0f, -MinGazeSeparation / 2f) * middle;
         }
 
-        lookTowardBoxes = first.normalized;
-        lookAway = second.normalized;
+        // Whichever direction points further left is the "left" look
+        Vector2 left = (first.x <= second.x ? first : second).normalized;
+        Vector2 right = (first.x <= second.x ? second : first).normalized;
+
+        leftLookAngle = Mathf.Atan2(left.y, left.x) * Mathf.Rad2Deg;
+        float rightLookAngle = Mathf.Atan2(right.y, right.x) * Mathf.Rad2Deg;
+        sweepAngle = Mathf.DeltaAngle(leftLookAngle, rightLookAngle);
+
+        // The middle picture looks downward, so the cone should pass underneath on its way across, not over the
+        // top (this matters when the two looks are nearly flat). Looks that are up high are left alone.
+        float halfWay = (leftLookAngle + sweepAngle / 2f) * Mathf.Deg2Rad;
+        bool eitherUpHigh = left.y > 0.3f || right.y > 0.3f;
+        if (Mathf.Sin(halfWay) > 0.1f && !eitherUpHigh) sweepAngle -= Mathf.Sign(sweepAngle) * 360f;
     }
 
     // Finds the two gaps between boxes that are closest to this eye, and gives back the direction to each.
@@ -132,14 +156,38 @@ public class GlaringEyes : EnemyBase
         return nearestGap.sqrMagnitude > 0.01f;
     }
 
-    // Points the cone at whichever side the eye is supposed to be watching right now
-    private void LookAtCurrentGaze()
+    // Starts the search again: look down the middle for a moment, then head left
+    private void StartSearching()
     {
-        LookInDirection(lookingAtBoxes ? lookTowardBoxes : lookAway);
+        LookPosition = 0.5f;
+        lookTarget = 0f;
+        pauseTimer = CentreHoldTime;
+        PointConeWithEye();
+    }
+
+    // Points the cone the same way the eye is looking
+    private void PointConeWithEye()
+    {
+        float angle = (leftLookAngle + sweepAngle * LookPosition) * Mathf.Deg2Rad;
+        LookInDirection(new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)));
+    }
+
+    // Called by the animator when the eye finishes opening or starts closing.
+    // While closed, the cone is switched off so the eye sees nothing.
+    public void SetEyeOpen(bool open)
+    {
+        if (open == eyeOpen) return;
+
+        eyeOpen = open;
+        SetConeActive(open);
+        if (open) StartSearching();   // it always opens looking down the middle
     }
 
     protected override void HearNoise(Vector2 position)
     {
+        // A closed eye can't hear
+        if (!eyeOpen) return;
+
         // Already staring at the player, so it ignores noises
         if (state == State.Staring) return;
 
@@ -151,6 +199,7 @@ public class GlaringEyes : EnemyBase
     {
         if (player == null) return;
         if (PlayerIsDead) return;   // Nin has been caught, nothing more to do
+        if (!eyeOpen) return;       // closed eye, nothing to do
 
         stateTimer += Time.deltaTime;
 
@@ -160,7 +209,7 @@ public class GlaringEyes : EnemyBase
                 if (CanSeePlayer()) ChangeState(State.Staring);
                 else
                 {
-                    SwitchGazeOverTime();
+                    SearchLeftAndRight();
                 }
                 break;
 
@@ -175,35 +224,46 @@ public class GlaringEyes : EnemyBase
         }
     }
 
-    // While idle, swap between looking at the boxes and looking the other way
-    private void SwitchGazeOverTime()
+    // While idle: move across to one side, pause there, then move across to the other
+    private void SearchLeftAndRight()
     {
-        gazeTimer += Time.deltaTime;
-        float timeForThisGaze = lookingAtBoxes ? lookAtBoxesTime : lookAwayTime;
-
-        if (gazeTimer >= timeForThisGaze)
+        if (pauseTimer > 0f)
         {
-            gazeTimer = 0f;
-            lookingAtBoxes = !lookingAtBoxes;
-            LookAtCurrentGaze();
+            pauseTimer -= Time.deltaTime;
+            return;
+        }
+
+        LookPosition = Mathf.MoveTowards(LookPosition, lookTarget, Time.deltaTime / SweepTime);
+        PointConeWithEye();
+
+        if (LookPosition == lookTarget)
+        {
+            pauseTimer = PauseAtSideTime;
+            lookTarget = 1f - lookTarget;   // next time, go to the other side
         }
     }
 
     private void UpdateStaring()
     {
-        if (!CanSeePlayer())
+        float distance = Vector2.Distance(transform.position, player.transform.position);
+
+        if (PlayerIsHidden || distance > GiveUpDistance)
         {
-            // The player stepped out of view (or hid). Don't drop them the instant they move: keep staring at the
-            // spot where they were last seen for a moment, and only calm down if they stay gone.
+            // The player hid (or got far away). Keep staring at the spot where they were for a moment,
+            // and only calm down if they stay gone.
             lostSightTimer += Time.deltaTime;
             LookAt(lastSeenPlayerPosition);
             if (lostSightTimer >= loseSightTime) ChangeState(State.Idle);
             return;
         }
 
+        // Stay fixed on them wherever they go
         lostSightTimer = 0f;
         lastSeenPlayerPosition = player.transform.position;
         LookAt(lastSeenPlayerPosition);
+
+        // The meter only fills while they are really in view (inside the cone with no wall in the way)
+        if (!CanSeePlayer()) return;
 
         // Keep filling the meter while the player is being stared at
         if (playerHiding != null)
@@ -227,8 +287,7 @@ public class GlaringEyes : EnemyBase
         {
             case State.Idle:
                 ClearSignal();
-                gazeTimer = 0f;
-                LookAtCurrentGaze();   // go back to watching
+                StartSearching();   // go back to watching
                 break;
             case State.Distracted:
                 ShowQuestion();
@@ -244,7 +303,6 @@ public class GlaringEyes : EnemyBase
     // Puts the eyes back to how they started
     public void ResetEnemy()
     {
-        lookingAtBoxes = true;
         ChangeState(State.Idle);
     }
 
