@@ -82,13 +82,12 @@ public class RotationScript : MonoBehaviour
         
     }
 
-
-    private void OnTriggerEnter2D(Collider2D collision)
+    public void SmallHitboxTriggerd(Collider2D collision)
     {
         if (collision.tag == "GravityFlipSegment")
         {
             RotationTrigger collVariables = collision.GetComponent<RotationTrigger>();
-            
+
             gravType = collVariables.GravType;
             isInverted = collVariables.isInverted;
             switch (gravType)
@@ -112,4 +111,5 @@ public class RotationScript : MonoBehaviour
 
         }
     }
+
 }
