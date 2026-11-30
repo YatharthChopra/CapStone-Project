@@ -2,42 +2,51 @@ using UnityEngine;
 
 // Gives the Glaring Eyes their drawings. The pictures are loaded from Assets/Resources/GlaringEye, so nothing has
 // to be set up in the prefab (GlaringEyes adds this script to itself).
+//   Nerves      -> always drawn around the eye. Their colour pulse runs normally, and races while Nin is spotted
+//                  (like blood pressure going up), then settles back down.
 //   Asleep      -> a closed eye while the player is far away
-//   Activating  -> the eye opens when the player comes within the sense distance, and closes again when they leave
-//   Open        -> an empty eye with a separate pupil, which looks the same way as the vision cone
-//                  (so while staring it stays focused on Nin)
-//   Staring     -> the same, with the veins coming out around the eye
-// The eye itself stays still and is only flipped when the vision cone points left.
+//   Activating  -> the eye opens (looking down the middle) when the player comes within the sense distance,
+//                  and closes again when they leave
+//   Idle        -> the "searching" pictures: the pupil goes left, pauses, goes right, pauses (GlaringEyes decides
+//                  where it is looking, so the pupil and the vision cone always move together)
+//   Distracted  -> the searching picture that looks toward the noise
+//   Staring     -> the "alert" pictures, with the pupil fixed on Nin as she moves
+//   Squinting   -> on the way into (and out of) Staring the lids narrow, using the opening pictures backwards
 public class GlaringEyeAnimator : MonoBehaviour
 {
     private const string Folder = "GlaringEye/";
     private const int ActivatingFrameCount = 10;
+    private const int SearchingFrameCount = 5;            // from looking left (1) to looking right (5)
+    private const int AlertFrameCount = 5;
     private const int VeinsFrameCount = 8;
 
-    private const float SpriteScale = 4.5f;               // the pictures are 64 pixels, so they are scaled up
+    private const float SpriteScale = 5.5f;               // the pictures are 64 pixels, so they are scaled up
     private const float SenseDistance = 10f;              // the eye wakes up when the player is closer than this
     private const float ActivatingFramesPerSecond = 10f;
-    private const float VeinsFramesPerSecond = 10f;
+    private const float SquintTime = 0.3f;                // seconds to narrow into the alert look (and to relax again)
+    private const int SquintFirstFrame = 9;               // opening picture the squint starts on (nearly wide open)
+    private const int SquintLastFrame = 4;                // ...and the one it narrows to, just before the alert look
 
-    // Where the pupil goes, measured in pixels of the 64 pixel picture
-    private const float PixelsPerUnit = 100f;
-    private const float PupilCentreX = 5.5f;              // moves the pupil picture to the middle of the eye
-    private const float PupilCentreY = 4f;
-    private const float PupilReachX = 7f;                 // how far it can travel left and right from the middle
-    private const float PupilReachY = 2f;                 // and up and down (the eye is much wider than it is tall)
+    // The nerves' pulse, in pictures per second
+    private const float CalmPulseSpeed = 8f;
+    private const float SpottedPulseSpeed = 20f;
+    private const float PulseSpeedUpRate = 40f;           // how quickly the pulse speeds up when Nin is spotted...
+    private const float PulseSlowDownRate = 8f;           // ...and how gently it calms down afterwards
 
     private GlaringEyes eyes;
     private SpriteRenderer eyeRenderer;
-    private SpriteRenderer pupilRenderer;                 // drawn on top of the open eye
-    private SpriteRenderer veinsRenderer;                 // drawn around the eye while staring
+    private SpriteRenderer veinsRenderer;                 // the nerves, drawn just behind the eye
     private Transform visual;
 
-    private Sprite openEye;
-    private Sprite pupil;
-    private Sprite[] activating = new Sprite[ActivatingFrameCount];
-    private Sprite[] veins = new Sprite[VeinsFrameCount];
+    private Sprite[] activating;
+    private Sprite[] searching;
+    private Sprite[] alert;
+    private Sprite[] veins;
 
     private float openTime;                               // seconds into the opening animation (0 = closed)
+    private float squint;                                 // 0 = relaxed, 1 = fully into the alert look
+    private float pulseSpeed = CalmPulseSpeed;
+    private float pulsePosition;                          // which nerve picture we are up to
 
     private void Awake()
     {
@@ -48,9 +57,12 @@ public class GlaringEyeAnimator : MonoBehaviour
         eyeRenderer = visual.GetComponent<SpriteRenderer>();
         if (eyeRenderer == null) { enabled = false; return; }
 
-        LoadFrames();
+        activating = LoadFrames("Glaring_Eye_Activating", ActivatingFrameCount);
+        searching = LoadFrames("Glaring_Eye_Searching", SearchingFrameCount);
+        alert = LoadFrames("Glaring_Eye_Alert", AlertFrameCount);
+        veins = LoadFrames("Glaring_Eye_Veins", VeinsFrameCount);
 
-        if (openEye == null || pupil == null || activating[0] == null)
+        if (activating[0] == null || searching[0] == null || alert[0] == null || veins[0] == null)
         {
             // The pictures are missing, so leave the old placeholder as it was
             enabled = false;
@@ -59,45 +71,38 @@ public class GlaringEyeAnimator : MonoBehaviour
 
         // Replace the blue placeholder box
         eyeRenderer.color = Color.white;
+        eyeRenderer.flipX = false;
+        eyeRenderer.sprite = activating[0];
         visual.localScale = new Vector3(SpriteScale, SpriteScale, 1f);
 
-        // The extra pictures are made in code, so the prefab doesn't change
-        pupilRenderer = CreateLayer("Pupil", 1);        // just in front of the eye
-        pupilRenderer.sprite = pupil;
-        veinsRenderer = CreateLayer("Veins", -1);       // just behind it, so they stay around the outside
+        CreateVeinsRenderer();
     }
 
-    private void LoadFrames()
+    private Sprite[] LoadFrames(string pictureName, int count)
     {
-        openEye = Resources.Load<Sprite>(Folder + "Glaring_Eye_Blank");
-        pupil = Resources.Load<Sprite>(Folder + "Glaring_Eye_Pupil");
-
-        for (int i = 0; i < ActivatingFrameCount; i++)
+        Sprite[] frames = new Sprite[count];
+        for (int i = 0; i < count; i++)
         {
-            activating[i] = Resources.Load<Sprite>(Folder + "Glaring_Eye_Activating" + (i + 1));
+            frames[i] = Resources.Load<Sprite>(Folder + pictureName + (i + 1));
         }
-        for (int i = 0; i < VeinsFrameCount; i++)
-        {
-            veins[i] = Resources.Load<Sprite>(Folder + "Glaring_Eye_Veins" + (i + 1));
-        }
+        return frames;
     }
 
-    // Makes an extra picture on the eye, drawn in front of it (+1) or behind it (-1). It starts hidden.
-    private SpriteRenderer CreateLayer(string layerName, int orderFromEye)
+    // The nerves are a second picture around the outside of the eye (made in code, so the prefab doesn't change)
+    private void CreateVeinsRenderer()
     {
-        GameObject layerObject = new GameObject(layerName);
-        layerObject.transform.SetParent(visual, false);
+        GameObject veinsObject = new GameObject("Veins");
+        veinsObject.transform.SetParent(visual, false);
 
-        SpriteRenderer layer = layerObject.AddComponent<SpriteRenderer>();
-        layer.sortingLayerID = eyeRenderer.sortingLayerID;
-        layer.sortingOrder = eyeRenderer.sortingOrder + orderFromEye;
-        layer.enabled = false;
-        return layer;
+        veinsRenderer = veinsObject.AddComponent<SpriteRenderer>();
+        veinsRenderer.sortingLayerID = eyeRenderer.sortingLayerID;
+        veinsRenderer.sortingOrder = eyeRenderer.sortingOrder - 1;
+        veinsRenderer.sprite = veins[0];
     }
 
     private void LateUpdate()
     {
-        FlipToFaceCone();
+        PulseNerves();
 
         // Open the eye while the player is near, close it when they are gone
         float openDuration = ActivatingFrameCount / ActivatingFramesPerSecond;
@@ -110,9 +115,24 @@ public class GlaringEyeAnimator : MonoBehaviour
             return;
         }
 
-        eyeRenderer.sprite = openEye;
-        ShowPupil();
-        ShowVeins(eyes.CurrentState == GlaringEyes.State.Staring);
+        bool staring = eyes.CurrentState == GlaringEyes.State.Staring;
+        squint = Mathf.MoveTowards(squint, staring ? 1f : 0f, Time.deltaTime / SquintTime);
+
+        // Part way between relaxed and alert: show the lids narrowing (or relaxing)
+        if (squint > 0f && squint < 1f)
+        {
+            ShowSquint();
+            return;
+        }
+
+        if (staring)
+        {
+            ShowFrame(alert, PositionTowardGaze());   // the pupil stays on Nin
+            return;
+        }
+
+        if (eyes.CurrentState == GlaringEyes.State.Distracted) ShowFrame(searching, PositionTowardGaze());
+        else ShowFrame(searching, eyes.LookPosition);
     }
 
     // True when the eye should be awake: the player is close, or the eye is already reacting to something
@@ -126,47 +146,48 @@ public class GlaringEyeAnimator : MonoBehaviour
         return Vector2.Distance(transform.position, player.transform.position) <= SenseDistance;
     }
 
+    // Keeps the nerves pulsing, faster while Nin is spotted
+    private void PulseNerves()
+    {
+        bool spotted = eyes.CurrentState == GlaringEyes.State.Staring;
+        float wantedSpeed = spotted ? SpottedPulseSpeed : CalmPulseSpeed;
+        float changeRate = spotted ? PulseSpeedUpRate : PulseSlowDownRate;
+        pulseSpeed = Mathf.MoveTowards(pulseSpeed, wantedSpeed, changeRate * Time.deltaTime);
+
+        pulsePosition = Mathf.Repeat(pulsePosition + pulseSpeed * Time.deltaTime, VeinsFrameCount);
+        veinsRenderer.sprite = veins[Mathf.Min((int)pulsePosition, VeinsFrameCount - 1)];
+    }
+
     // Plays the opening frames (frame 1 is the closed eye). Closing plays the same frames backwards.
     private void ShowOpening()
     {
         int frame = Mathf.Min((int)(openTime * ActivatingFramesPerSecond), ActivatingFrameCount - 1);
         eyeRenderer.sprite = activating[frame];
-        pupilRenderer.enabled = false;   // these frames have their own pupil drawn in
-        ShowVeins(false);
     }
 
-    // Moves the pupil so it looks the same way the vision cone points
-    private void ShowPupil()
+    // The opening picture for this moment of the squint: the further into it, the narrower the lids
+    private void ShowSquint()
     {
-        float radians = eyes.GazeAngle * Mathf.Deg2Rad;
-        Vector3 gaze = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians), 0f);
-
-        // Turned into the picture's own directions, so it still works if the eye has been rotated in the scene
-        gaze = visual.InverseTransformDirection(gaze);
-
-        // Rounded to whole pixels so the pixel art stays lined up
-        float x = Mathf.Round(PupilCentreX + gaze.x * PupilReachX);
-        float y = Mathf.Round(PupilCentreY + gaze.y * PupilReachY);
-
-        pupilRenderer.transform.localPosition = new Vector3(x, y, 0f) / PixelsPerUnit;
-        pupilRenderer.enabled = true;
+        // The list starts counting at 0, so picture number 9 is at position 8
+        int frame = Mathf.RoundToInt(Mathf.Lerp(SquintFirstFrame, SquintLastFrame, squint)) - 1;
+        eyeRenderer.sprite = activating[frame];
     }
 
-    // Shows the looping veins around the eye, or hides them
-    private void ShowVeins(bool show)
+    // Shows the picture (searching or alert) for a look position: 0 = left, 0.5 = middle, 1 = right.
+    // Both sets of pictures go from the pupil on the left (1) to the pupil on the right (5).
+    private void ShowFrame(Sprite[] frames, float position)
     {
-        show = show && veins[0] != null;
-        veinsRenderer.enabled = show;
-        if (!show) return;
+        int frame = Mathf.RoundToInt(Mathf.Clamp01(position) * (frames.Length - 1));
 
-        veinsRenderer.sprite = veins[(int)(Time.time * VeinsFramesPerSecond) % VeinsFrameCount];
-        veinsRenderer.flipX = eyeRenderer.flipX;
+        // If an eye is ever turned upside down in a scene, its left and right swap over
+        if (visual.TransformDirection(Vector3.right).x < 0f) frame = frames.Length - 1 - frame;
+
+        eyeRenderer.sprite = frames[frame];
     }
 
-    // Flips the picture when the cone points to the left
-    private void FlipToFaceCone()
+    // Turns the way the cone is pointing into a look position (pointing left = 0, right = 1)
+    private float PositionTowardGaze()
     {
-        float radians = eyes.GazeAngle * Mathf.Deg2Rad;
-        eyeRenderer.flipX = Mathf.Cos(radians) < 0f;
+        return (Mathf.Cos(eyes.GazeAngle * Mathf.Deg2Rad) + 1f) / 2f;
     }
 }

@@ -323,6 +323,9 @@ public abstract class EnemyBase : MonoBehaviour
         SetSignal("zz");
     }
 
+    // An enemy can say no here to hide the red cone picture while still seeing with it
+    protected virtual bool ShowsConePicture { get { return true; } }
+
     // Switches the vision cone (the picture and what it sees with) on or off. It's off while the enemy is stunned.
     protected void SetConeActive(bool active)
     {
@@ -330,7 +333,7 @@ public abstract class EnemyBase : MonoBehaviour
 
         visionCone.enabled = active;
         SpriteRenderer picture = visionCone.GetComponent<SpriteRenderer>();
-        if (picture != null) picture.enabled = active;
+        if (picture != null) picture.enabled = active && ShowsConePicture;
     }
 
     protected void SetStateLabel(string stateName)
