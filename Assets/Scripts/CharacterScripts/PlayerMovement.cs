@@ -150,7 +150,7 @@ public class PlayerMovement : MonoBehaviour
                 }
             }
             //velocity.y = verticalVel;
-            Debug.Log("vertical" + velocity + "Gravity" + Physics2D.gravity);
+            //Debug.Log("vertical" + velocity + "Gravity" + Physics2D.gravity);
             rb.linearVelocity = velocity;
         }
 
