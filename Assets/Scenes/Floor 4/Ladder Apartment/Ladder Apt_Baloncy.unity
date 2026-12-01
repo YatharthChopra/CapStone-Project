@@ -1607,8 +1607,8 @@ MonoBehaviour:
   m_SelectionSources:
     rid: 7843735840172540033
   m_FalloffIntensity: 0.5
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 0.3
+  m_Color: {r: 0.6405183, g: 0.57169807, b: 1, a: 1}
+  m_Intensity: 0.25
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000i
@@ -2331,6 +2331,10 @@ PrefabInstance:
     - target: {fileID: -6906521408622282546, guid: 9e404f39cf92e3b4a95076b444f66140, type: 3}
       propertyPath: m_Constraints
       value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2999752907958990103, guid: 9e404f39cf92e3b4a95076b444f66140, type: 3}
+      propertyPath: orthographic size
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 7184546464793032867, guid: 9e404f39cf92e3b4a95076b444f66140, type: 3}
       propertyPath: m_Name
