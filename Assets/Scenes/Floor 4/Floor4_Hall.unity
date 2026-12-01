@@ -19249,11 +19249,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 940145306060102589, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -15.91
+      value: -8.815
       objectReference: {fileID: 0}
     - target: {fileID: 940145306060102589, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -19.04
+      value: -16.589
       objectReference: {fileID: 0}
     - target: {fileID: 940145306060102589, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
       propertyPath: m_LocalPosition.z
@@ -19290,6 +19290,42 @@ PrefabInstance:
     - target: {fileID: 5162264640616344816, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
       propertyPath: m_Name
       value: Enemy (placeholder) (3)
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: startsOnCeiling
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: walksEndToEnd
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: wanderThroughCrouchSpots
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: lightRadius
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: useZoneEnds
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: zoneEndA.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: zoneEndA.y
+      value: -12.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: zoneEndB.x
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
+      propertyPath: zoneEndB.y
+      value: -12.15
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

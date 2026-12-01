@@ -2,7 +2,8 @@ using UnityEngine;
 
 // Tells a Wandering Shadow's Animator what it is doing, so it plays the right animation.
 // The look of the shadow changes with its mood:
-//   Neutral (Idle, Stalk)   Inspect (Inspect)   Hostile (Alert, Attack)
+//   Neutral (Idle, Stalk)   Inspect (Inspect)   Hostile (Alert, Attack, Hunting)
+// (Hunting uses the hostile pictures until it gets its own.)
 // and the Attack animation plays when it swings.
 // The Animator Controller (Assets/Animation/Shadow) decides how the animations blend into each other.
 // Goes on the WanderingShadow prefab. The "Visual" child holds the SpriteRenderer and the Animator.
@@ -109,6 +110,7 @@ public class ShadowAnimator : MonoBehaviour
                 return InspectLook;
             case WanderingShadow.State.Alert:
             case WanderingShadow.State.Attack:
+            case WanderingShadow.State.Hunting:
                 return HostileLook;
             default:
                 return NeutralLook;

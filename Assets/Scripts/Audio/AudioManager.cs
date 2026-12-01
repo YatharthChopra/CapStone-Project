@@ -252,7 +252,7 @@ public class AudioManager : MonoBehaviour
         foreach (WanderingShadow shadow in FindObjectsByType<WanderingShadow>(FindObjectsInactive.Exclude))
         {
             if (shadow.CurrentState == WanderingShadow.State.Attack) return Threat.Chase;
-            if (shadow.CurrentState == WanderingShadow.State.Alert) result = Threat.Tense;
+            if (shadow.CurrentState == WanderingShadow.State.Alert || shadow.CurrentState == WanderingShadow.State.Hunting) result = Threat.Tense;
         }
 
         foreach (GlaringEyes eyes in FindObjectsByType<GlaringEyes>(FindObjectsInactive.Exclude))

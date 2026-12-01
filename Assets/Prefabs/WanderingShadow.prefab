@@ -393,12 +393,12 @@ MonoBehaviour:
   chaseSpeed: 5
   alertApproachSpeed: 3
   wanderHalfWidth: 5
-  useZoneEdges: 1
-  zoneLeftEdge: 45.55007
-  zoneRightEdge: 53.337532
-  useZoneEnds: 1
-  zoneEndA: {x: 47.5305, y: -2.4623733}
-  zoneEndB: {x: 51.357105, y: -6.751227}
+  useZoneEdges: 0
+  zoneLeftEdge: 0
+  zoneRightEdge: 0
+  useZoneEnds: 0
+  zoneEndA: {x: 0, y: 0}
+  zoneEndB: {x: 0, y: 0}
   idleTime: 5
   loseSightTime: 3
   giveUpTime: 2.5
@@ -561,8 +561,8 @@ Transform:
   m_GameObject: {fileID: 8447198312868172570}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 2, z: 1}
+  m_LocalPosition: {x: 0, y: -1, z: 0}
+  m_LocalScale: {x: 15, y: 15, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 940145306060102589}

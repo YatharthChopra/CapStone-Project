@@ -237,6 +237,8 @@ public class PlayerAnimator : MonoBehaviour
 
         // See-through while hiding (the hiding script also tints her, but only very slightly)
         bool isHidden = hiding != null && hiding.hiding;
-        spriteRenderer.color = isHidden ? new Color(1f, 1f, 1f, hiddenAlpha) : Color.white;
+        // ...except at spots where she hides in front of the object (the flower pot): there she stays solid
+        bool seeThrough = isHidden && !InFrontHidingSpot.IsTouching(GetComponent<Collider2D>());
+        spriteRenderer.color = seeThrough ? new Color(1f, 1f, 1f, hiddenAlpha) : Color.white;
     }
 }

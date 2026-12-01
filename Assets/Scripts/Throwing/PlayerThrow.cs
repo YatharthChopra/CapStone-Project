@@ -273,13 +273,17 @@ public class PlayerThrow : MonoBehaviour
     private void OnGUI()
     {
         string status = cooldownLeft > 0f ? "Throw: recharging " + cooldownLeft.ToString("0.0") + "s" : "Throw: ready";
-        GUI.Label(new Rect(10, Screen.height - 32, 450, 25), status + "     (hold Z to throw further)");
+        // Show the controller's buttons if that is what the player is using
+        string holdText = HintTag.UsingController ? "     (hold X / Square to throw further)" : "     (hold Z to throw further)";
+        GUI.Label(new Rect(10, Screen.height - 32, 450, 25), status + holdText);
 
         if (charging)
         {
             float power = Mathf.Clamp01(chargeTimer / chargeTime);
             GUI.Box(new Rect(10, Screen.height - 52, 200f * power, 12), GUIContent.none);
-            GUI.Label(new Rect(220, Screen.height - 56, 300, 25), "Let go to throw    Right-click or Esc to cancel");
+            string cancelText = HintTag.UsingController ? "Let go to throw    LB / RB to aim    Back / Select to cancel"
+                                                        : "Let go to throw    Right-click or Esc to cancel";
+            GUI.Label(new Rect(220, Screen.height - 56, 400, 25), cancelText);
         }
     }
 }

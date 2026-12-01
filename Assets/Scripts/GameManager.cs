@@ -36,7 +36,7 @@ public class GameManager : MonoBehaviour
 
     // ---------------------------------------------------------------- pausing
 
-    // The pause key (A, or Options / Start on a controller) freezes the game and shows a "Paused" message
+    // The pause key (P, or Options / Start on a controller) freezes the game and shows a "Paused" message
     public static bool IsPaused { get; private set; }
 
     private void OnEnable()
@@ -82,7 +82,7 @@ public class GameManager : MonoBehaviour
     {
         if (!IsPaused) return;
 
-        GUI.Box(new Rect(Screen.width / 2f - 120f, Screen.height / 2f - 40f, 240f, 80f), "PAUSED\n\nPress A (or Start) to resume");
+        GUI.Box(new Rect(Screen.width / 2f - 120f, Screen.height / 2f - 40f, 240f, 80f), "PAUSED\n\nPress P (or Start) to resume");
     }
 
     // ---------------------------------------------------------------- finding the player
