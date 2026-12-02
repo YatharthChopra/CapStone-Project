@@ -225,14 +225,11 @@ public class PlayerAnimator : MonoBehaviour
 
         //Checks if player is rotated.
         
-        int facingModifier;
-        if (this.transform.eulerAngles.z < 90) facingModifier = 1;
-        else facingModifier = -1;
-        
-        
-
-        // Face the way we're walking
-        if (Mathf.Abs(velocity.x) > FacingSpeed) facingRight = velocity.x * facingModifier > 0f;
+        // Face the way we're walking. "Right" is Nin's own right (transform.right), so it is also correct upside down
+        // and on the curves of Floor 4, where the world's left and right don't match hers. (changed: this used to
+        // look at the world x speed only, which stopped updating on the sideways parts of a curve)
+        float alongRight = Vector2.Dot(velocity, transform.right);
+        if (Mathf.Abs(alongRight) > FacingSpeed) facingRight = alongRight > 0f;
         spriteRenderer.flipX = spritesFaceRight ? !facingRight : facingRight;
 
         // See-through while hiding (the hiding script also tints her, but only very slightly)

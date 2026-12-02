@@ -410,7 +410,7 @@ MonoBehaviour:
   closeAttackDelay: 1.5
   searchTime: 3
   searchTurnTime: 1
-  wanderThroughCrouchSpots: 0
+  wanderThroughCrouchSpots: 1
   bodySprite: {fileID: 2752846356986905970}
 --- !u!114 &2682621566763179323
 MonoBehaviour:

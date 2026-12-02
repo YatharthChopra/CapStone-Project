@@ -83,14 +83,21 @@ public class WanderingShadow : EnemyBase
     [Header("Searching")]
     [SerializeField] private float searchTime = 3f;           // how long it looks around after reaching a noise or light
     [SerializeField] private float searchTurnTime = 1f;       // it looks the other way this often while searching
-    // Wandering shadows normally stop at crouch boxes. Tick this to let one walk right along a row of boxes
-    // when it is wandering, investigating or hunting (it still can't chase into them).
-    [SerializeField] private bool wanderThroughCrouchSpots = false;
+    // Lets a shadow walk past (behind) crouch boxes when it is wandering, investigating a noise or hunting. Without
+    // this a shadow stopped at the first box and never reached a noise on the other side, so a throw past a box
+    // could not lure it. It still can't CHASE into a box (it is too tall), so hiding in one is still safe.
+    [SerializeField] private bool wanderThroughCrouchSpots = true;
 
     [Header("For special spots (off for normal shadows)")]
     [SerializeField] private bool startsOnCeiling = false;   // upside-down corridors: stand on the ceiling from the start
     // Walk to whichever end of the zone is farther away (a steady back-and-forth) instead of picking one at random
     [SerializeField] private bool walksEndToEnd = false;
+    // A chase or an investigation can't take it further than this from its spawn point (0 = no limit). It gives up
+    // and walks back. Used where a shadow must never wander into the next section.
+    [SerializeField] private float leashDistance = 0f;
+    // Copy Nin's gravity zones (walk up a curved wall, across a ceiling). Off, so a shadow stays on its own floor and
+    // can't float up a curve into the next section. (Only Floor 4 has gravity zones.)
+    [SerializeField] private bool followsGravityZones = false;
 
     [Header("Look")]
     [SerializeField] private SpriteRenderer bodySprite;  // just used to flash during the attack windup
@@ -278,6 +285,16 @@ public class WanderingShadow : EnemyBase
 
         // (not while walking back, that is when the trail gets used up)
         if (freeMovement && !(state == State.Idle && goingHome)) RememberTrail();
+
+        // Too far from its spawn point while chasing or investigating: give up and walk back
+        bool awayFromZone = state == State.Inspect || state == State.Alert || state == State.Attack || state == State.Hunting;
+        if (leashDistance > 0f && awayFromZone && !isWindingUp && Vector2.Distance(transform.position, home) > leashDistance)
+        {
+            backOffTimer = BackOffTime;
+            goingHome = true;
+            ChangeState(State.Idle);
+            return;
+        }
 
         switch (state)
         {
@@ -787,7 +804,7 @@ public class WanderingShadow : EnemyBase
     // Copies what Nin does when she enters a gravity zone (RotationScript.OnTriggerEnter2D)
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!freeMovement || !other.CompareTag("GravityFlipSegment")) return;
+        if (!freeMovement || !followsGravityZones || !other.CompareTag("GravityFlipSegment")) return;
 
         RotationTrigger zone = other.GetComponent<RotationTrigger>();
         if (zone == null) return;

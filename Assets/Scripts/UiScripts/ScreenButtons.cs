@@ -1,12 +1,11 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // Goes on an object in the menu / death / end scenes.
 // UI buttons can only call methods on a component, so these just pass the click on to GameFlow.
-// It also makes the buttons work with a controller: one button is always picked (and shown bigger), the stick or
-// D-pad moves between them, and A / Cross presses it.
+// It also makes the buttons work without the mouse: one button is always picked (and shown bigger), the arrow keys,
+// stick or D-pad move between them, and Enter or A / Cross presses it.
 public class ScreenButtons : MonoBehaviour
 {
     private const float PickedSize = 1.15f;   // how much bigger the picked button is drawn
@@ -20,11 +19,10 @@ public class ScreenButtons : MonoBehaviour
 
     private void Update()
     {
-        // Only needed when a controller is plugged in. With just a mouse the screens look as before.
         EventSystem events = EventSystem.current;
-        if (Gamepad.current == null || events == null || buttons.Length == 0) return;
+        if (events == null || buttons.Length == 0) return;
 
-        // A controller can only press a button that is picked, so pick the top one if none is
+        // The keys and the controller can only press a button that is picked, so pick the top one if none is
         // (this also puts it back after a mouse click on empty space)
         if (events.currentSelectedGameObject == null) events.SetSelectedGameObject(TopButton().gameObject);
 
@@ -50,6 +48,7 @@ public class ScreenButtons : MonoBehaviour
     public void Play()
     {
         AudioManager.Play(SoundId.ButtonClick);
+        PlayerThrow.Unlocked = false;   // a new game: nothing to throw until she takes it in the apartment kitchen
         GameFlow.StartGame();
     }
 
