@@ -8,8 +8,6 @@ using UnityEngine.InputSystem;
 // There is no ammo. After a throw she has to wait for a short cooldown before she can throw again.
 public class PlayerThrow : MonoBehaviour
 {
-    public Vector2 Gravity;
-
     [Header("What gets thrown")]
     [SerializeField] private ThrownObject throwablePrefab;
     [SerializeField] private float throwCooldown = 3f;   // seconds to wait after a throw before the next one
@@ -120,7 +118,7 @@ public class PlayerThrow : MonoBehaviour
                 charging = true;
                 chargeTimer = 0f;
                 aimingWithMouse = false;
-                keyAimAngle = tapAngle - transform.eulerAngles.z; //* this.GetComponent<Transform>().position;
+                keyAimAngle = tapAngle;
             }
             else if (mouse != null && Camera.main != null && mouse.leftButton.wasPressedThisFrame)
             {
@@ -170,7 +168,7 @@ public class PlayerThrow : MonoBehaviour
     private Vector2 MakeTapVelocity(float sideways)
     {
         float directionX = sideways >= 0f ? 1f : -1f;
-        float radians = (tapAngle) * Mathf.Deg2Rad;
+        float radians = tapAngle * Mathf.Deg2Rad;
         return new Vector2(directionX * Mathf.Cos(radians), Mathf.Sin(radians)) * tapSpeed;
     }
 
@@ -208,15 +206,14 @@ public class PlayerThrow : MonoBehaviour
         }
 
         float speed = Mathf.Lerp(minSpeed, maxSpeed, power);
-        float radians = (((angle-transform.eulerAngles.z) ) * Mathf.Deg2Rad);
-        return new Vector2(Mathf.Cos(radians) * directionX, Mathf.Sin(radians)) * speed;
+        float radians = angle * Mathf.Deg2Rad;
+        return new Vector2(directionX * Mathf.Cos(radians), Mathf.Sin(radians)) * speed;
     }
 
     private void Throw(Vector2 origin, Vector2 velocity, float loudness)
     {
         ThrownObject thrown = Instantiate(throwablePrefab, origin, Quaternion.identity);
         thrown.Launch(velocity, loudness, myCollider);
-        thrown.newGrav(-transform.up * 9.8f);
         AudioManager.Play(SoundId.Throw);
 
         cooldownLeft = throwCooldown;
@@ -225,7 +222,7 @@ public class PlayerThrow : MonoBehaviour
     // Draws the dotted line showing the path of the throw
     private void ShowDots(Vector2 origin, Vector2 velocity)
     {
-        Vector2 gravity = -transform.up*9.8f * 3;
+        Vector2 gravity = Physics2D.gravity * throwableGravityScale;
         Vector2 previous = origin;
         bool hitSomething = false;
 

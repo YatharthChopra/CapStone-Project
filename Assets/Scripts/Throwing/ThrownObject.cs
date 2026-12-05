@@ -7,21 +7,11 @@ public class ThrownObject : MonoBehaviour
     [SerializeField] private float lifetime = 6f;   // removed after this long even if it never lands
 
     private const float EnemyHearingRadius = 12f;   // the same as the enemies' Hearing Radius (a normal noise)
-    
+
     private float loudness = 1f;
     private bool landed;
     private Rigidbody2D body;
-    private Vector2 Gravity = Vector2.zero;
 
-    private void Update()
-    {
-        body.AddForce(Gravity*3);
-    }
-
-    public void newGrav(Vector2 gravity)
-    {
-        Gravity = gravity;
-    }
     // Called by PlayerThrow right after the object is created
     public void Launch(Vector2 velocity, float noiseLoudness, Collider2D thrower)
     {
@@ -36,7 +26,6 @@ public class ThrownObject : MonoBehaviour
 
         Destroy(gameObject, lifetime);
     }
-
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
