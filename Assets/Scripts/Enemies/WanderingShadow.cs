@@ -1,15 +1,28 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // The Wandering Shadow enemy:
 //   Idle    -> stands still, goes to Stalk after 5 seconds
-//   Stalk   -> walks to one end of its wander zone, then back to Idle
-//   Inspect -> walks to a light or noise ("??"), then goes to Idle (or Alert if the player is there)
+//   Stalk   -> walks to one end of its wander zone, then back to Idle. If the player is anywhere in the outer
+//              ring while it walks, it goes to Inspect
+//   Inspect -> walks to a light, noise or player it noticed ("??"), then goes to Idle (or Alert if the player
+//              comes into the inner ring)
 //   Alert   -> has seen the player ("!!"). It walks toward them and goes to Attack after a moment, or at once if
 //              they are within arm's reach. (It does not use the detection meter, only the eyes do.)
-//              If the player stays out of sight for 3 seconds it goes to Inspect, at the spot it last saw them
-//   Attack  -> chases the player and swings at them. A hit means game over. If the player hides for
-//              2.5 seconds it stops and goes to Inspect at the last-seen spot (searches, then back to Idle).
-//              Once Nin has been caught it stops completely.
+//              If it loses sight of them first, it goes to Hunting
+//   Attack  -> chases the player and swings once they are in reach. A swing that has started always catches them
+//              (game over). If they get into a hiding spot before it swings, it goes to Hunting. Once Nin has been
+//              caught it stops completely.
+//   Hunting -> goes to where it last saw the player and paces back and forth around there. If the player is in
+//              the inner ring (not hidden) it attacks again. After 5 seconds without seeing them, back to Idle
+//
+// After a chase that fails (it saw the player but did not catch them), Idle first walks back to the spawn point
+// (where the shadow was placed in the scene), and then it patrols its wander zone again.
+//
+// The two rings are invisible circles around the shadow (they follow Jasmine's state diagram):
+//   inner ring = about as far as it can see ("Inner Ring Radius")
+//   outer ring = the bigger one, how far it can hear ("Hearing Radius")
+// Hidden players and players behind a wall are never noticed by a ring.
 //
 // On flat levels it only walks left and right. On winding levels (see GameFlow.FreeMovementScenes)
 // there is no gravity and it moves in any direction, so it can follow diagonal corridors.
@@ -17,7 +30,8 @@ using UnityEngine;
 public class WanderingShadow : EnemyBase
 {
     // (Stunned is only ever set by Stun(), when Nin hits it with a weapon)
-    public enum State { Idle, Stalk, Inspect, Alert, Attack, Stunned }
+    // (new states go on the end, because Unity saves them as numbers)
+    public enum State { Idle, Stalk, Inspect, Alert, Attack, Stunned, Hunting }
 
     [SerializeField] private State state = State.Idle;
 
@@ -46,12 +60,17 @@ public class WanderingShadow : EnemyBase
 
     [Header("Timers")]
     [SerializeField] private float idleTime = 5f;        // Idle -> Stalk
-    [SerializeField] private float loseSightTime = 3f;   // Alert: out of sight this long -> goes to search where the player was last seen
-    // Extra rule (not in the doc): if the player stays hidden (or behind a wall) this long during Attack,
-    // the shadow loses them and goes to search where they were last seen. Set to 0 to turn it off.
+    // Extra rule (not in the doc): if the player stays behind a wall this long during Attack, the shadow loses
+    // them and starts Hunting. (Getting into a hiding spot does that at once.) Set to 0 to turn it off.
     [SerializeField] private float giveUpTime = 2.5f;
 
+    [Header("Hunting")]
+    [SerializeField] private float huntTime = 5f;        // out of its sight this long -> back to Idle
+    [SerializeField] private float huntSpeed = 3.5f;
+    [SerializeField] private float huntRange = 6f;       // how far it paces each side of where it last saw the player
+
     [Header("Detection")]
+    [SerializeField] private float innerRingRadius = 5.5f;   // the inner ring (see the notes at the top)
     [SerializeField] private float lightRadius = 12f;    // how close a light has to be to catch its attention
     // Wandering Shadows don't use the detection meter any more. Seeing Nin makes it Alert, and after this long
     // (or right away if she is within arm's reach) it attacks.
@@ -60,14 +79,25 @@ public class WanderingShadow : EnemyBase
     [Header("Attack")]
     [SerializeField] private float attackRange = 1.8f;
     [SerializeField] private float attackWindup = 0.5f;  // warning time before the swing lands
-    [SerializeField] private float attackCooldown = 1f;
 
     [Header("Searching")]
     [SerializeField] private float searchTime = 3f;           // how long it looks around after reaching a noise or light
     [SerializeField] private float searchTurnTime = 1f;       // it looks the other way this often while searching
-    // Wandering shadows normally stop at crouch boxes. Tick this to let one walk right along a row of boxes
-    // when it is wandering or investigating (it still can't chase into them).
-    [SerializeField] private bool wanderThroughCrouchSpots = false;
+    // Lets a shadow walk past (behind) crouch boxes when it is wandering, investigating a noise or hunting. Without
+    // this a shadow stopped at the first box and never reached a noise on the other side, so a throw past a box
+    // could not lure it. It still can't CHASE into a box (it is too tall), so hiding in one is still safe.
+    [SerializeField] private bool wanderThroughCrouchSpots = true;
+
+    [Header("For special spots (off for normal shadows)")]
+    [SerializeField] private bool startsOnCeiling = false;   // upside-down corridors: stand on the ceiling from the start
+    // Walk to whichever end of the zone is farther away (a steady back-and-forth) instead of picking one at random
+    [SerializeField] private bool walksEndToEnd = false;
+    // A chase or an investigation can't take it further than this from its spawn point (0 = no limit). It gives up
+    // and walks back. Used where a shadow must never wander into the next section.
+    [SerializeField] private float leashDistance = 0f;
+    // Copy Nin's gravity zones (walk up a curved wall, across a ceiling). Off, so a shadow stays on its own floor and
+    // can't float up a curve into the next section. (Only Floor 4 has gravity zones.)
+    [SerializeField] private bool followsGravityZones = false;
 
     [Header("Look")]
     [SerializeField] private SpriteRenderer bodySprite;  // just used to flash during the attack windup
@@ -77,9 +107,13 @@ public class WanderingShadow : EnemyBase
     private const float FlatZoneTolerance = 0.5f;       // flat levels: how far outside the zone before we walk back in
     private const float WindingZoneTolerance = 1.5f;    // winding levels: same thing
     private const float LightCooldownTime = 3f;         // after checking out a light, ignore lights for this long
-    private const float BackOffTime = 3f;               // after backing away from a crouch spot, ignore the player this long
+    private const float BackOffTime = 3f;               // after being stunned, ignore the player this long
+    private const float BlockedPauseTime = 1f;          // a box stopped a chase: don't restart the chase for this long
+    private const float AlertLostGrace = 0.3f;          // Alert: out of sight this long counts as lost
+    private const float HuntEndPause = 0.5f;            // Hunting: how long it stops before turning round
+    private const float TrailStep = 1f;                 // winding levels: how far apart the remembered spots are
+    private const float CloseEnoughToHome = 1.5f;       // blocked this near the spawn point still counts as home
     private const float VerticalReach = 2.5f;           // flat levels: how far above or below we can still hit the player
-    private const float ExtraReachDuringSwing = 0.4f;   // the player may move a little while the swing winds up
     private const float StuckSpeed = 0.2f;              // moving slower than this while trying to move means we're stuck
     private const float StuckTime = 0.6f;               // stuck for this long means we give up on the walk
     private const float CrouchCheckDistance = 0.9f;     // how far ahead we look for a crouch spot
@@ -88,20 +122,28 @@ public class WanderingShadow : EnemyBase
     private Rigidbody2D rb;
     private Collider2D bodyCollider;
     private bool freeMovement;     // true in winding levels (no gravity, can move up and down)
-    private Vector2 home;
+    private Vector2 home;          // the spawn point: where it was placed in the scene
+    private bool goingHome;        // true after a chase, until it is back at the spawn point
+    // Winding levels: the way it has walked from the spawn point, so it can follow it back instead of walking
+    // straight at a wall
+    private readonly List<Vector2> trail = new List<Vector2>();
     private Vector2 zoneA, zoneB;  // the two ends of the wander zone
 
     // Timers
     private float stateTimer;      // how long we've been in the current state
     private float lostSightTimer;  // Alert: how long the player has been out of sight
-    private float lostTrackTimer;  // Attack: how long the player has been hidden or behind a wall
+    private float lostTrackTimer;  // Attack: how long the player has been behind a wall
+    private float huntTimer;       // Hunting: how long since it last saw the player
+    private Vector2 huntSpot;      // Hunting: the place it paces around
+    private bool reachedHuntSpot;  // Hunting: false while still walking there
+    private int huntSide;          // Hunting: which side of the spot it is walking to (1 or -1)
+    private float huntPauseTimer;  // Hunting: time left standing at the end of its pacing
     private float searchTimer;     // Inspect: how long we've been looking around at the spot
     private float searchTurnTimer;
     private bool isSearching;      // Inspect: true once we've reached the spot
     private float lightCooldown;
     private float backOffTimer;
     private float windupTimer;
-    private float cooldownTimer;
     private float stuckTimer;
     private float stunTimer;       // Stunned: seconds left
     private Vector2 lastSeenPlayerPosition;   // where it last saw the player (it goes there to search)
@@ -148,6 +190,14 @@ public class WanderingShadow : EnemyBase
         // In winding levels the player has no gravity, so the shadows don't either
         freeMovement = GameFlow.IsFreeMovementScene;
         if (freeMovement) rb.gravityScale = 0f;
+
+        // The same as if it had walked into an upside-down gravity zone, so it is pulled up onto the ceiling
+        if (freeMovement && startsOnCeiling)
+        {
+            onFlippedGravity = true;
+            gravityType = GravityType.UpsideDown;
+            surfaceUp = Vector2.down;
+        }
 
         bodyCollider = GetComponent<Collider2D>();
         IgnoreCollisionsWithPlayerAndOtherShadows();
@@ -230,9 +280,21 @@ public class WanderingShadow : EnemyBase
 
         stateTimer += Time.deltaTime;
         moveDirection = Vector2.zero;   // each state sets this again if it wants to walk
-        if (cooldownTimer > 0f) cooldownTimer -= Time.deltaTime;
         if (lightCooldown > 0f) lightCooldown -= Time.deltaTime;
         if (backOffTimer > 0f) backOffTimer -= Time.deltaTime;
+
+        // (not while walking back, that is when the trail gets used up)
+        if (freeMovement && !(state == State.Idle && goingHome)) RememberTrail();
+
+        // Too far from its spawn point while chasing or investigating: give up and walk back
+        bool awayFromZone = state == State.Inspect || state == State.Alert || state == State.Attack || state == State.Hunting;
+        if (leashDistance > 0f && awayFromZone && !isWindingUp && Vector2.Distance(transform.position, home) > leashDistance)
+        {
+            backOffTimer = BackOffTime;
+            goingHome = true;
+            ChangeState(State.Idle);
+            return;
+        }
 
         switch (state)
         {
@@ -242,6 +304,7 @@ public class WanderingShadow : EnemyBase
             case State.Alert: UpdateAlert(); break;
             case State.Attack: UpdateAttack(); break;
             case State.Stunned: UpdateStunned(); break;
+            case State.Hunting: UpdateHunting(); break;
         }
     }
 
@@ -267,7 +330,15 @@ public class WanderingShadow : EnemyBase
     {
         if (CheckForPlayerOrDistraction()) return;
 
-        // If it got pulled out of its zone (by an Inspect or Attack), walk back in first
+        // After a chase: back to the spawn point first
+        if (goingHome)
+        {
+            WalkHome();
+            stateTimer = 0f;   // the 5 seconds only count once it's back
+            return;
+        }
+
+        // If it got pulled out of its zone (by an Inspect), walk back in first
         Vector2 nearest = NearestPointOnZone(transform.position);
         float distanceOutside = freeMovement
             ? Vector2.Distance(transform.position, nearest)
@@ -293,9 +364,64 @@ public class WanderingShadow : EnemyBase
         }
     }
 
+    // Walks back to the spawn point. In winding levels it goes back along the way it came, one spot at a time.
+    private void WalkHome()
+    {
+        // Winding levels: head for the newest remembered spot, dropping the ones it has reached (or can't get to)
+        while (trail.Count > 0)
+        {
+            if (!MoveToward(trail[trail.Count - 1], walkSpeed) && !isBlocked) return;
+
+            trail.RemoveAt(trail.Count - 1);
+            isBlocked = false;
+            stuckTimer = 0f;
+        }
+
+        // Then the spawn point itself
+        bool arrived = MoveToward(home, walkSpeed);
+        if (!arrived && !isBlocked) return;
+
+        // Safety net: if something stops it far from home, put it there so it can never stay stuck
+        if (!arrived && Vector2.Distance(transform.position, home) > CloseEnoughToHome)
+        {
+            transform.position = home;
+            rb.position = home;
+        }
+
+        goingHome = false;
+        isBlocked = false;
+        stuckTimer = 0f;
+    }
+
+    // Notes down where it is walking. Coming back to a spot it has already been cuts off the loop in between,
+    // so the trail stays the short way home.
+    private void RememberTrail()
+    {
+        Vector2 here = transform.position;
+
+        for (int i = 0; i < trail.Count; i++)
+        {
+            if (Vector2.Distance(trail[i], here) < TrailStep)
+            {
+                trail.RemoveRange(i + 1, trail.Count - i - 1);
+                return;
+            }
+        }
+
+        trail.Add(here);
+    }
+
     private void UpdateStalk()
     {
         if (CheckForPlayerOrDistraction()) return;
+
+        // While it walks it also notices a player anywhere in the outer ring, and goes to check
+        if (backOffTimer <= 0f && PlayerInRing(hearingRadius))
+        {
+            inspectTarget = player.transform.position;
+            ChangeState(State.Inspect);
+            return;
+        }
 
         // Walk to the end of the zone, then go back to Idle
         bool arrived = MoveToward(stalkTarget, walkSpeed);
@@ -311,19 +437,19 @@ public class WanderingShadow : EnemyBase
 
     private void UpdateInspect()
     {
+        // Is the player close by? (checked while walking there too)
+        // (Not while we're backing off from a crouch spot, or we'd flip between states over and over)
+        if (backOffTimer <= 0f && (CanSeePlayer() || PlayerInRing(innerRingRadius)))
+        {
+            ChangeState(State.Alert);
+            return;
+        }
+
         if (!isSearching)
         {
             bool arrived = MoveToward(inspectTarget, inspectSpeed);
             if (!arrived && !isBlocked) return;
             isSearching = true;   // got to the light / noise, now look around for what caused it
-        }
-
-        // Is the player there?
-        // (Not while we're backing off from a crouch spot, or we'd flip between Inspect and Attack forever)
-        if (backOffTimer <= 0f && CanSeePlayer())
-        {
-            ChangeState(State.Alert);
-            return;
         }
 
         // Stand still and look left and right for a few seconds before giving up
@@ -348,11 +474,10 @@ public class WanderingShadow : EnemyBase
 
         if (!CanSeePlayer())
         {
-            // Lost sight of the player (they ran out of view or hid). Head to where they were last seen,
-            // and if they stay gone, go and search there for a bit before giving up.
+            // Lost them (they hid, or ran out of view): start Hunting. The tiny wait is because the cone needs
+            // a moment to catch up after the shadow turns round.
             lostSightTimer += Time.deltaTime;
-            MoveToward(lastSeenPlayerPosition, alertApproachSpeed);
-            if (lostSightTimer >= loseSightTime) SearchWhereLastSeen();
+            if (PlayerIsHidden || lostSightTimer >= AlertLostGrace) ChangeState(State.Hunting);
             return;
         }
 
@@ -362,7 +487,7 @@ public class WanderingShadow : EnemyBase
         // No detection meter for shadows: it attacks after a short moment of seeing Nin, or at once if she is
         // within arm's reach
         Vector2 toPlayer = (Vector2)player.transform.position - (Vector2)transform.position;
-        if (IsWithinReach(toPlayer, 0f) || stateTimer >= alertTime)
+        if (IsWithinReach(toPlayer) || stateTimer >= alertTime)
         {
             ChangeState(State.Attack);
             return;
@@ -376,12 +501,27 @@ public class WanderingShadow : EnemyBase
     {
         Vector2 toPlayer = (Vector2)player.transform.position - (Vector2)transform.position;
 
-        // The player went into a crouch spot, and we're too tall to follow. Back off to our zone.
-        if (crouchBlocked && !isWindingUp)
+        // Mid swing: the player was in reach when it started, so there is no getting away now (this comes first,
+        // so running, hiding or ducking behind a box can't cancel it)
+        if (isWindingUp)
         {
-            backOffTimer = BackOffTime;   // for a few seconds, don't go straight back to chasing
-            lightCooldown = BackOffTime;  // ...or get pulled toward a light, which sent it straight back here
-            ChangeState(State.Idle);
+            LookAt(player.transform.position);   // the arm follows them
+            UpdateSwing();
+            return;
+        }
+
+        // The player got into a hiding spot: hunt for them
+        if (PlayerIsHidden)
+        {
+            ChangeState(State.Hunting);
+            return;
+        }
+
+        // A crouch box is in the way and we're too tall to follow: hunt around here instead
+        if (crouchBlocked)
+        {
+            backOffTimer = BlockedPauseTime;
+            ChangeState(State.Hunting);
             return;
         }
 
@@ -390,26 +530,19 @@ public class WanderingShadow : EnemyBase
         // Can the shadow actually see the player? (walls block sight)
         bool wallInTheWay = !LineOfSight.CanSeeBody(transform.position, playerCollider);
 
-        if (!PlayerIsHidden && !wallInTheWay) lastSeenPlayerPosition = player.transform.position;
+        if (!wallInTheWay) lastSeenPlayerPosition = player.transform.position;
 
-        // The player hid (or got behind a wall) long enough: stop chasing and go and search where they were
+        // The player stayed behind a wall long enough: stop chasing and hunt for them
         if (HasLostTrackOfPlayer(wallInTheWay))
         {
-            SearchWhereLastSeen();
-            return;
-        }
-
-        // In the middle of a swing: wait for the windup, then see if it hits
-        if (isWindingUp)
-        {
-            UpdateSwing(toPlayer, wallInTheWay);
+            ChangeState(State.Hunting);
             return;
         }
 
         // Close enough to swing (and no wall in the way)? Otherwise keep chasing.
-        if (IsWithinReach(toPlayer, 0f) && !wallInTheWay)
+        if (IsWithinReach(toPlayer) && !wallInTheWay)
         {
-            if (cooldownTimer <= 0f) StartSwing();
+            StartSwing();
         }
         else
         {
@@ -417,20 +550,78 @@ public class WanderingShadow : EnemyBase
         }
     }
 
-    // The end of the chase: walk to the spot where the player was last seen and look around for a few seconds
-    // (the Inspect state does exactly that). If the player has hidden, it finds nothing and goes back to its
-    // zone. If they step out in view while it searches, it spots them again.
-    private void SearchWhereLastSeen()
+    // After losing the player it paces around the last place it saw them. Coming back out too close means
+    // another attack; staying out of sight long enough sends the shadow home.
+    private void UpdateHunting()
     {
-        inspectTarget = lastSeenPlayerPosition;
-        ChangeState(State.Inspect);
+        bool sees = CanSeePlayer();
+
+        if (backOffTimer <= 0f && (sees || PlayerInRing(innerRingRadius)))
+        {
+            ChangeState(State.Attack);
+            return;
+        }
+
+        // The count only runs while the player is out of its vision cone (hiding counts as out)
+        if (sees) huntTimer = 0f;
+        else huntTimer += Time.deltaTime;
+
+        if (huntTimer >= huntTime)
+        {
+            lightCooldown = LightCooldownTime;
+            ChangeState(State.Idle);
+            return;
+        }
+
+        PaceAroundHuntSpot();
     }
 
-    // The shadow gives up if the player stays hidden, or out of sight behind a wall, long enough
+    // Walks to the hunt spot, then back and forth either side of it
+    private void PaceAroundHuntSpot()
+    {
+        // Standing at the end of its pacing for a moment before it turns round
+        if (huntPauseTimer > 0f)
+        {
+            huntPauseTimer -= Time.deltaTime;
+            return;
+        }
+
+        // "along" is the direction of the floor (or ceiling) it is standing on
+        Vector2 along = onFlippedGravity ? new Vector2(surfaceUp.y, -surfaceUp.x) : Vector2.right;
+        Vector2 target = reachedHuntSpot ? huntSpot + along * (huntSide * huntRange) : huntSpot;
+
+        bool arrived = MoveToward(target, huntSpeed);
+        if (!arrived && !isBlocked) return;
+
+        if (!reachedHuntSpot)
+        {
+            // Got there: carry on the way it was already facing
+            reachedHuntSpot = true;
+            huntSide = ((facing > 0) == (along.x >= 0f)) ? 1 : -1;
+        }
+        else
+        {
+            huntSide = -huntSide;   // reached one end (or a box or wall): turn round
+            huntPauseTimer = HuntEndPause;
+        }
+
+        isBlocked = false;
+        crouchBlocked = false;
+        stuckTimer = 0f;
+    }
+
+    // Is the player inside an invisible circle around the shadow? (not hidden, and no wall in the way)
+    private bool PlayerInRing(float radius)
+    {
+        if (player == null || PlayerIsHidden) return false;
+        if (Vector2.Distance(transform.position, player.transform.position) > radius) return false;
+        return LineOfSight.CanSeeBody(transform.position, playerCollider);
+    }
+
+    // The shadow gives up the chase if the player stays out of sight behind a wall long enough
     private bool HasLostTrackOfPlayer(bool wallInTheWay)
     {
-        bool outOfSight = PlayerIsHidden || wallInTheWay;
-        if (outOfSight && giveUpTime > 0f)
+        if (wallInTheWay && giveUpTime > 0f)
         {
             lostTrackTimer += Time.deltaTime;
             return lostTrackTimer >= giveUpTime;
@@ -448,31 +639,23 @@ public class WanderingShadow : EnemyBase
         if (bodySprite != null) bodySprite.color = Color.white;   // flash as a warning
     }
 
-    // Counts down the windup, then checks whether the swing hits
-    private void UpdateSwing(Vector2 toPlayer, bool wallInTheWay)
+    // Counts down the windup (the arm coming down), then the swing lands
+    private void UpdateSwing()
     {
         windupTimer -= Time.deltaTime;
         if (windupTimer > 0f) return;
 
         isWindingUp = false;
-        cooldownTimer = attackCooldown;
         if (bodySprite != null) bodySprite.color = normalColor;
 
-        // The player gets a little extra distance, since they may have moved during the windup
-        bool stillInReach = IsWithinReach(toPlayer, ExtraReachDuringSwing);
-        if (stillInReach && !PlayerIsHidden && !wallInTheWay)
-        {
-            GameFlow.PlayerDied();   // the swing connected
-        }
+        GameFlow.PlayerDied();
     }
 
-    // Is the player close enough to hit? (extraReach makes the reach a bit bigger)
-    private bool IsWithinReach(Vector2 toPlayer, float extraReach)
+    // Is the player close enough to hit?
+    private bool IsWithinReach(Vector2 toPlayer)
     {
-        float reach = attackRange + extraReach;
-
-        if (freeMovement) return toPlayer.magnitude <= reach;
-        return Mathf.Abs(toPlayer.x) <= reach && Mathf.Abs(toPlayer.y) < VerticalReach;
+        if (freeMovement) return toPlayer.magnitude <= attackRange;
+        return Mathf.Abs(toPlayer.x) <= attackRange && Mathf.Abs(toPlayer.y) < VerticalReach;
     }
 
     // Idle and Stalk both check for the same things
@@ -516,6 +699,14 @@ public class WanderingShadow : EnemyBase
         isSearching = false;
         isWindingUp = false;
         heardNoise = false;
+        isBlocked = false;
+        crouchBlocked = false;
+        huntTimer = 0f;
+        reachedHuntSpot = false;
+        huntPauseTimer = 0f;
+        if (newState == State.Hunting) huntSpot = lastSeenPlayerPosition;
+        // Going after the player means it has to go back to its spawn point afterwards
+        if (newState == State.Alert || newState == State.Attack) goingHome = true;
         if (bodySprite != null) bodySprite.color = normalColor;
 
         SetStateLabel(newState.ToString());
@@ -541,9 +732,10 @@ public class WanderingShadow : EnemyBase
                 ShowAlert();
                 break;
             case State.Attack:
-                // Going from Alert to Attack keeps the same "!!", so the alert sound doesn't play twice
-                if (oldState != State.Alert) ShowAlert();
+                // Coming from Alert or Hunting it still shows "!!", so the alert sound doesn't play again
+                if (oldState != State.Alert && oldState != State.Hunting) ShowAlert();
                 break;
+            // (Hunting keeps the "!!" that is already showing)
         }
 
         if (newState == State.Stalk)
@@ -551,6 +743,12 @@ public class WanderingShadow : EnemyBase
             // Pick one end of the wander zone to walk to
             stalkTarget = (Random.value < 0.5f) ? zoneA : zoneB;
             if (hasBlockedEnd && stalkTarget == blockedEnd) stalkTarget = (stalkTarget == zoneA) ? zoneB : zoneA;
+
+            if (walksEndToEnd)
+            {
+                Vector2 here = transform.position;
+                stalkTarget = (Vector2.Distance(here, zoneA) > Vector2.Distance(here, zoneB)) ? zoneA : zoneB;
+            }
         }
     }
 
@@ -561,6 +759,8 @@ public class WanderingShadow : EnemyBase
         transform.position = home;
         if (rb != null) rb.linearVelocity = Vector2.zero;
         SetFacing(1);
+        goingHome = false;
+        trail.Clear();
         ChangeState(State.Idle);
     }
 
@@ -604,7 +804,7 @@ public class WanderingShadow : EnemyBase
     // Copies what Nin does when she enters a gravity zone (RotationScript.OnTriggerEnter2D)
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!freeMovement || !other.CompareTag("GravityFlipSegment")) return;
+        if (!freeMovement || !followsGravityZones || !other.CompareTag("GravityFlipSegment")) return;
 
         RotationTrigger zone = other.GetComponent<RotationTrigger>();
         if (zone == null) return;
@@ -659,7 +859,7 @@ public class WanderingShadow : EnemyBase
             // An Idle shadow only moves to walk back into its zone. If a crouch box is in the way it just walks
             // through it, otherwise it stood against the box forever and never got home.
             bool canWalkThroughSpots = state == State.Idle
-                || (wanderThroughCrouchSpots && (state == State.Stalk || state == State.Inspect));
+                || (wanderThroughCrouchSpots && (state == State.Stalk || state == State.Inspect || state == State.Hunting));
 
             if (!canWalkThroughSpots && CrouchSpotAhead())
             {
@@ -704,7 +904,8 @@ public class WanderingShadow : EnemyBase
         return false;
     }
 
-    // Draws the wander zone and the hearing/light circles in the Scene view when the enemy is selected
+    // Draws the wander zone, the two rings (red inner, blue outer) and the light circle in the Scene view when the
+    // enemy is selected. Players never see these.
     private void OnDrawGizmosSelected()
     {
         Vector2 a = zoneA, b = zoneB;
@@ -721,5 +922,7 @@ public class WanderingShadow : EnemyBase
         Gizmos.DrawWireSphere(transform.position, hearingRadius);
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, lightRadius);
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, innerRingRadius);
     }
 }
