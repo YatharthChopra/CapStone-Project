@@ -31,7 +31,6 @@ public static class HintTag
     private static int deviceCheckedFrame = -1;
     private static Texture2D roundedTexture;
     private static Texture2D triangleTexture;
-    private static Texture2D circleTexture;
     private static GUIStyle keyStyle;
     private static GUIStyle labelStyle;
 
@@ -144,55 +143,12 @@ public static class HintTag
             GUI.DrawTexture(arrow, triangleTexture);
             GUI.matrix = old;
         }
-        else if (key.StartsWith("ps-"))
-        {
-            DrawPlayStationButton(key, top, s, alpha);
-        }
         else
         {
             GUI.color = Color.white;   // (so the text colour below is not tinted by the key cap's colour)
             keyStyle.normal.textColor = Fade(InkColor, 1f, alpha);
-
-            // A longer name ("Esc") is written smaller so it still fits on the key cap
-            int normalSize = keyStyle.fontSize;
-            if (key.Length > 2) keyStyle.fontSize = Mathf.RoundToInt(normalSize * 0.65f);
             GUI.Label(top, key, keyStyle);
-            keyStyle.fontSize = normalSize;
         }
-    }
-
-    // The PlayStation button shapes as outlines: "ps-triangle", "ps-circle", "ps-square" (a cross is just an "X" key)
-    private static void DrawPlayStationButton(string key, Rect top, float s, float alpha)
-    {
-        float size = top.width * 0.5f;
-        float line = 4f * s;
-        Rect outer = new Rect(top.center.x - size / 2f, top.center.y - size / 2f, size, size);
-        Rect inner = new Rect(outer.x + line, outer.y + line, outer.width - line * 2f, outer.height - line * 2f);
-
-        if (key == "ps-square")
-        {
-            DrawRounded(outer, Fade(InkColor, 1f, alpha));
-            DrawRounded(inner, Fade(CapTop, 1f, alpha));
-        }
-        else if (key == "ps-circle")
-        {
-            GUI.color = Fade(InkColor, 1f, alpha);
-            GUI.DrawTexture(outer, circleTexture);
-            GUI.color = Fade(CapTop, 1f, alpha);
-            GUI.DrawTexture(inner, circleTexture);
-        }
-        else
-        {
-            // The triangle picture points down, so it is turned upside down to point up
-            Matrix4x4 old = GUI.matrix;
-            GUIUtility.RotateAroundPivot(180f, top.center);
-            GUI.color = Fade(InkColor, 1f, alpha);
-            GUI.DrawTexture(new Rect(outer.x, outer.y + size * 0.08f, outer.width, outer.height * 0.85f), triangleTexture);
-            GUI.color = Fade(CapTop, 1f, alpha);
-            GUI.DrawTexture(new Rect(inner.x + line * 0.6f, inner.y + size * 0.08f + line * 1.4f, inner.width - line * 1.2f, inner.height * 0.85f - line * 1.8f), triangleTexture);
-            GUI.matrix = old;
-        }
-        GUI.color = Color.white;
     }
 
     // Every colour is multiplied by the room's light, so in a yellow room the tag turns a little yellow and in a
@@ -269,26 +225,6 @@ public static class HintTag
                 }
             }
             roundedTexture.Apply();
-        }
-
-        if (circleTexture == null)
-        {
-            const int circleSize = 64;
-            circleTexture = new Texture2D(circleSize, circleSize, TextureFormat.RGBA32, false);
-            circleTexture.filterMode = FilterMode.Bilinear;
-            circleTexture.wrapMode = TextureWrapMode.Clamp;
-
-            for (int y = 0; y < circleSize; y++)
-            {
-                for (int x = 0; x < circleSize; x++)
-                {
-                    float dx = x + 0.5f - circleSize / 2f;
-                    float dy = y + 0.5f - circleSize / 2f;
-                    float outside = Mathf.Sqrt(dx * dx + dy * dy) - circleSize / 2f;
-                    circleTexture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - outside)));
-                }
-            }
-            circleTexture.Apply();
         }
 
         if (triangleTexture == null)

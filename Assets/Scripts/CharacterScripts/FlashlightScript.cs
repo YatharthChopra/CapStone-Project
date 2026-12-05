@@ -8,10 +8,6 @@ public class FlashlightScript : MonoBehaviour
     private GameObject flashlightObject;
     private BoxCollider2D body;
 
-    // Whether the flashlight is on when a room loads. If the player switches it off it stays off in the next rooms
-    // (a new run from the main menu switches it back on, see GameManager.ResetHints). Also read by ControlHints.
-    public static bool StartsOn = true;
-
     // The flashlight is held at this fraction of Nin's height, up from her feet (about hand height).
     // It is worked out from her collider, so it stays right when she is resized or crouches.
     private const float HandHeight = 0.6f;
@@ -20,10 +16,6 @@ public class FlashlightScript : MonoBehaviour
     {
         flashlightObject = GetComponentInChildren<Light2D>().gameObject; // this gets the flashlight object.
         body = GetComponent<BoxCollider2D>();
-
-        // Keep it the way the player left it
-        flashlightOn = StartsOn;
-        flashlightObject.SetActive(flashlightOn);
     }
 
     // Update is called once per frame
@@ -34,10 +26,13 @@ public class FlashlightScript : MonoBehaviour
         {
             flashlightOn = !flashlightOn;
             flashlightObject.SetActive(flashlightOn);
-            StartsOn = flashlightOn;
         }
 
-        // (S / R2 used to be "change flashlight type", which did nothing. They now switch the throw, see PlayerThrow.)
+        // "Change flashlight type" is on the control list (S / R2) but we only have one kind of flashlight so far.
+        if (GameControls.FlashlightTypePressed)
+        {
+            ChangeFlashlightType();
+        }
 
         // Point the flashlight the way Nin is walking (left / right)
         float x = GameControls.MoveX;
@@ -56,5 +51,10 @@ public class FlashlightScript : MonoBehaviour
         position.x = body.offset.x;
         position.y = feetY + body.size.y * HandHeight;
         flashlightObject.transform.localPosition = position;
+    }
+
+    // Nothing to change to yet
+    private void ChangeFlashlightType()
+    {
     }
 }

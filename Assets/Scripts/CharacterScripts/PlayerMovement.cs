@@ -89,29 +89,7 @@ public class PlayerMovement : MonoBehaviour
 
         // Jumping is turned off (see Allow Jump). Space is now "swing the weapon", so it no longer jumps.
 
-        // Down crouches and Up stands up again (the same way Up goes into an alcove and Down comes out of it).
-        // Left Ctrl or clicking the left stick switches either way.
-        // (In an alcove, Down is for coming out of it, so it doesn't crouch there.)
-        if (!InAlcove)
-        {
-            if (GameControls.CrouchPressed) wantsCrouch = true;
-            else if (GameControls.CrouchTogglePressed) wantsCrouch = !wantsCrouch;
-            else if (wantsCrouch && GameControls.StandUpPressed)
-            {
-                wantsCrouch = false;
-                GameControls.UseUpPress();   // this Up press must not also send her into an alcove
-            }
-        }
-
-        HandleCrouch(wantsCrouch);
-    }
-
-    private bool wantsCrouch;   // what the player last asked for: crouched (true) or standing (false)
-
-    // Going into an alcove: she stands up first
-    public void StandUpForAlcove()
-    {
-        wantsCrouch = false;
+        HandleCrouch(GameControls.CrouchHeld);
     }
 
     private void FixedUpdate()

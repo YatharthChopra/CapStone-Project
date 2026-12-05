@@ -1,18 +1,15 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
-// Lets Nin throw things to distract enemies. (She can't until she takes the throwable in the apartment kitchen.)
-//   - There are two throws, like the two throws of a Valorant flash. S (R2 on a controller) switches between them.
-//       SHORT (the default): a small lob just in front of her. Press Z (X / Square on a controller) to throw it.
-//       FAR: a strong throw. Holding Z (X / Square) longer throws it further, and louder.
-//   - Hold the button a moment and a line of dots shows where it will land.
-//   - She throws the way she faces. On a controller, holding L2 while she holds the throw raises its arc (both throws).
-//   - L1 (Esc on the keyboard) cancels a throw that is charging.
-//   - The mouse is switched off (see MouseThrowing). Change that to true to bring the mouse throw back.
+// Lets Nin throw things to distract enemies.
+//   - Hold Z (X / Square on a controller) to charge a throw, or hold the left mouse button. A line of dots shows where it will land.
+//   - Let go to throw. A quick tap is a short, quiet throw. Holding longer throws further, and louder.
+//   - With Z she throws the way she faces (R1 / L1 on a controller change the arc). With the mouse she throws toward it.
 // There is no ammo. After a throw she has to wait for a short cooldown before she can throw again.
 public class PlayerThrow : MonoBehaviour
 {
+    public Vector2 Gravity;
+
     [Header("What gets thrown")]
     [SerializeField] private ThrownObject throwablePrefab;
     [SerializeField] private float throwCooldown = 3f;   // seconds to wait after a throw before the next one
@@ -28,12 +25,12 @@ public class PlayerThrow : MonoBehaviour
     [SerializeField] private float tapTime = 0.2f;       // let go before this long and it counts as a tap
     [SerializeField] private float tapSpeed = 7f;        // a gentle throw, lands about 2 units away
     [SerializeField] private float tapAngle = 45f;       // arc of the lob (degrees above flat)
-    [SerializeField] private float tapNoise = 1f;        // a tap still carries a normal distance (12 units)
+    [SerializeField] private float tapNoise = 0.4f;      // quiet
 
     [Header("Noise when it lands")]
     // 1 = a normal noise. Enemies hear a noise from (their hearing radius x loudness) away.
-    [SerializeField] private float quietNoise = 1.2f;    // a short throw
-    [SerializeField] private float loudNoise = 2f;       // a full-power throw: carries about 24 units
+    [SerializeField] private float quietNoise = 0.5f;    // a short throw: less force, less noise
+    [SerializeField] private float loudNoise = 1.5f;     // a full-power throw: more force, more noise
 
     [Header("Aiming dots")]
     [SerializeField] private Sprite dotSprite;
@@ -44,29 +41,10 @@ public class PlayerThrow : MonoBehaviour
     private const float DotSize = 0.18f;             // how big each aiming dot is
     private const float DotTimeGap = 0.08f;          // seconds of flight between one dot and the next
     private const int DotSortingOrder = 20;          // draws on top of everything else
-    private const float AimAdjustSpeed = 30f;        // controller: how fast holding L2 raises the arc (degrees per second)
-
-    // Set once Nin has cancelled a throw. The how-to-play tags use it to know she has learned that.
-    public static bool HasCancelled = false;
-    // Same for changing the arc of a throw
-    public static bool HasAimed = false;
+    private const float AimAdjustSpeed = 50f;        // controller: how fast R1 / L1 change the arc (degrees per second)
 
     private float cooldownLeft;   // seconds until Nin can throw again (0 = ready)
-    // True while a throw is being held (GameControls reads it, so L2 changes the arc instead of dropping the item)
-    public static bool Charging { get; private set; }
-    private bool charging { get { return Charging; } set { Charging = value; } }
-    private const bool MouseThrowing = false;   // the mouse controls are turned off for the game
-
-    // Nin can't throw until she has taken the throwable in the apartment kitchen (see ControlHints). A new game starts
-    // locked (the Play button). It is on by default, so any other scene works when started on its own, and it
-    // switches itself on when she leaves the apartment without taking it, so nobody is ever left without throws.
-    public static bool Unlocked = true;
-
-    // Which throw the button does: false = the short throw (the default), true = the far one.
-    // R2 (S on the keyboard) switches it. It is kept between rooms (GameManager.ResetHints puts it back to short).
-    public static bool FarThrow = false;
-    private const float FarMinPower = 0.5f;   // even a quick press of the far throw goes at least this strong
-
+    private bool charging;
     private bool aimingWithMouse;   // true if this throw was started with the mouse (otherwise the keys / controller)
     private float keyAimAngle = 45f;   // the arc when throwing with the keys / controller
     private float chargeTimer;
@@ -90,10 +68,6 @@ public class PlayerThrow : MonoBehaviour
     private void Start()
     {
         myCollider = GetComponent<Collider2D>();
-        charging = false;   // (a new room never starts with a throw held)
-
-        // Out of the apartment without the throwable: she gets it anyway
-        if (!Unlocked && !SceneManager.GetActiveScene().name.StartsWith("Apt_")) Unlocked = true;
 
         // Shout in the Console if something is missing, so throwing never fails quietly
         if (throwablePrefab == null)
@@ -135,16 +109,8 @@ public class PlayerThrow : MonoBehaviour
         if (cooldownLeft > 0f) cooldownLeft -= Time.deltaTime;
 
         if (Time.timeScale == 0f || throwablePrefab == null) return;
-        if (!Unlocked) return;   // she hasn't found anything to throw yet
 
-        Mouse mouse = MouseThrowing ? Mouse.current : null;   // (null = the mouse does nothing)
-
-        // R2 (S on the keyboard) switches between the short throw and the far throw
-        if (!charging && GameControls.ThrowModePressed)
-        {
-            FarThrow = !FarThrow;
-            AudioManager.Play(SoundId.ButtonClick);
-        }
+        Mouse mouse = Mouse.current;
 
         // Start charging: the throw key / button (Z, or X / Square), or the left mouse button
         if (!charging && cooldownLeft <= 0f)
@@ -154,7 +120,7 @@ public class PlayerThrow : MonoBehaviour
                 charging = true;
                 chargeTimer = 0f;
                 aimingWithMouse = false;
-                keyAimAngle = tapAngle;
+                keyAimAngle = tapAngle - transform.eulerAngles.z; //* this.GetComponent<Transform>().position;
             }
             else if (mouse != null && Camera.main != null && mouse.leftButton.wasPressedThisFrame)
             {
@@ -166,90 +132,46 @@ public class PlayerThrow : MonoBehaviour
 
         if (!charging) return;
 
-        // Esc or L1 cancels the throw and you keep the throwable
+        // Esc, Select or right-click cancels the throw and you keep the throwable
         bool cancelPressed = GameControls.ThrowCancelPressed || (mouse != null && mouse.rightButton.wasPressedThisFrame);
         if (cancelPressed)
         {
             charging = false;
-            HasCancelled = true;
             HideDots();
             return;
         }
 
         chargeTimer += Time.deltaTime;
+        float power = Mathf.Clamp01(chargeTimer / chargeTime);
 
-        // On a controller, holding L2 raises the arc while a throw is held (the short and the far throw). At the top it
-        // starts again from the bottom, so holding it long enough picks any height.
-        float aim = GameControls.ThrowAimAdjust;
-        if (aim != 0f) HasAimed = true;
-        keyAimAngle += aim * AimAdjustSpeed * Time.deltaTime;
-        if (keyAimAngle > maxAngle) keyAimAngle = minAngle;
+        // On a controller R1 / L1 raise and lower the aim while charging
+        keyAimAngle = Mathf.Clamp(keyAimAngle + GameControls.ThrowAimAdjust * AimAdjustSpeed * Time.deltaTime, minAngle, maxAngle);
 
-        // Short throw: always the same small lob right in front of Nin.
-        // Far throw: a strong throw even from a tap (at least FarMinPower), and holding longer goes further still.
         Vector2 origin;
-        Vector2 velocity;
-        float power = 0f;
-        if (FarThrow)
-        {
-            power = Mathf.Max(Mathf.Clamp01(chargeTimer / chargeTime), FarMinPower);
-            velocity = GetLaunchVelocity(power, out origin);
-        }
-        else
-        {
-            origin = HandPosition();
-            velocity = MakeTapVelocity();
-        }
+        Vector2 velocity = GetLaunchVelocity(power, out origin);
 
-        // A quick tap throws straight away, so the aiming dots only show once she has held the button a bit
-        if (chargeTimer < tapTime) HideDots();
+        // A quick tap is a short lob just in front of Nin, so we only show the aiming dots once she's held it a bit
+        bool isTap = chargeTimer < tapTime;
+        if (isTap) HideDots();
         else ShowDots(origin, velocity);
 
         // Let go to throw
         bool released = aimingWithMouse ? (mouse != null && mouse.leftButton.wasReleasedThisFrame) : GameControls.ThrowReleased;
         if (released)
         {
-            if (FarThrow) Throw(origin, velocity, Mathf.Lerp(quietNoise, loudNoise, power));
-            else Throw(origin, velocity, tapNoise);
+            if (isTap) Throw(origin, MakeTapVelocity(velocity.x), tapNoise);
+            else Throw(origin, velocity, Mathf.Lerp(quietNoise, loudNoise, power));
             charging = false;
             HideDots();
         }
     }
 
-    // The short throw: always the same small lob in front of Nin (its arc follows the aim, 45 degrees unless L2 changes it)
-    private Vector2 MakeTapVelocity()
+    // A tap always makes the same small, high lob toward whichever side Nin is aiming
+    private Vector2 MakeTapVelocity(float sideways)
     {
-        float radians = keyAimAngle * Mathf.Deg2Rad;
-        return (Forward() * Mathf.Cos(radians) + Up() * Mathf.Sin(radians)) * tapSpeed;
-    }
-
-    // The way Nin faces, and her "up", in the world. They turn with her, so a throw on the ceiling or on a curve of
-    // Floor 4 goes the way she faces and arcs away from the floor she is standing on (not the bottom of the screen).
-    private Vector2 Forward()
-    {
-        PlayerAnimator animator = GetComponent<PlayerAnimator>();
-        float side = (animator == null || animator.FacingRight) ? 1f : -1f;
-        return (Vector2)transform.right * side;
-    }
-
-    private Vector2 Up()
-    {
-        return transform.up;
-    }
-
-    // Where her hand is: this fraction of her height up from her feet, measured along HER up (so it is right upside down)
-    private Vector2 HandPosition()
-    {
-        BoxCollider2D box = myCollider as BoxCollider2D;
-        if (box == null)
-        {
-            Bounds body = myCollider.bounds;
-            return new Vector2(body.center.x, body.min.y + body.size.y * HandHeight);
-        }
-
-        Vector2 feet = new Vector2(box.offset.x, box.offset.y - box.size.y / 2f);
-        Vector2 hand = feet + new Vector2(0f, box.size.y * HandHeight);
-        return transform.TransformPoint(hand);
+        float directionX = sideways >= 0f ? 1f : -1f;
+        float radians = (tapAngle) * Mathf.Deg2Rad;
+        return new Vector2(directionX * Mathf.Cos(radians), Mathf.Sin(radians)) * tapSpeed;
     }
 
     // Works out where the throw starts and how fast it leaves, from how long we've charged and where we're aiming.
@@ -259,7 +181,8 @@ public class PlayerThrow : MonoBehaviour
     {
         // The throw starts at hand height. This is worked out from her collider, so it stays right when she is
         // resized (the art changed her size) or crouches.
-        origin = HandPosition();
+        Bounds body = myCollider.bounds;
+        origin = new Vector2(body.center.x, body.min.y + body.size.y * HandHeight);
 
         float directionX;
         float angle;
@@ -279,22 +202,21 @@ public class PlayerThrow : MonoBehaviour
         }
         else
         {
-            // Keys / controller: the way she faces, and up from the floor she is standing on
+            PlayerAnimator animator = GetComponent<PlayerAnimator>();
+            directionX = (animator == null || animator.FacingRight) ? 1f : -1f;
             angle = keyAimAngle;
-            float keySpeed = Mathf.Lerp(minSpeed, maxSpeed, power);
-            float keyRadians = angle * Mathf.Deg2Rad;
-            return (Forward() * Mathf.Cos(keyRadians) + Up() * Mathf.Sin(keyRadians)) * keySpeed;
         }
 
         float speed = Mathf.Lerp(minSpeed, maxSpeed, power);
-        float radians = angle * Mathf.Deg2Rad;
-        return new Vector2(directionX * Mathf.Cos(radians), Mathf.Sin(radians)) * speed;
+        float radians = (((angle-transform.eulerAngles.z) ) * Mathf.Deg2Rad);
+        return new Vector2(Mathf.Cos(radians) * directionX, Mathf.Sin(radians)) * speed;
     }
 
     private void Throw(Vector2 origin, Vector2 velocity, float loudness)
     {
         ThrownObject thrown = Instantiate(throwablePrefab, origin, Quaternion.identity);
-        thrown.Launch(velocity, loudness, myCollider, -Up());   // it falls toward the floor Nin stands on
+        thrown.Launch(velocity, loudness, myCollider);
+        thrown.newGrav(-transform.up * 9.8f);
         AudioManager.Play(SoundId.Throw);
 
         cooldownLeft = throwCooldown;
@@ -303,8 +225,7 @@ public class PlayerThrow : MonoBehaviour
     // Draws the dotted line showing the path of the throw
     private void ShowDots(Vector2 origin, Vector2 velocity)
     {
-        // Falls toward the floor Nin stands on (the same direction the thrown object will fall)
-        Vector2 gravity = -Up() * Mathf.Abs(Physics2D.gravity.y) * throwableGravityScale;
+        Vector2 gravity = -transform.up*9.8f * 3;
         Vector2 previous = origin;
         bool hitSomething = false;
 
@@ -354,24 +275,14 @@ public class PlayerThrow : MonoBehaviour
     // A simple on-screen counter for testing (bottom-left)
     private void OnGUI()
     {
-        if (!Unlocked) return;
-
         string status = cooldownLeft > 0f ? "Throw: recharging " + cooldownLeft.ToString("0.0") + "s" : "Throw: ready";
-        // Show the controller's buttons if that is what the player is using
-        bool pad = HintTag.UsingController;
-        bool ps = GameControls.PlayStationPad;
-        string switchKey = pad ? (ps ? "R2" : "RT") : "S";
-        string modeText = FarThrow ? "     FAR throw (" + switchKey + " = short)" : "     SHORT throw (" + switchKey + " = far)";
-        GUI.Label(new Rect(10, Screen.height - 32, 520, 25), status + modeText);
+        GUI.Label(new Rect(10, Screen.height - 32, 450, 25), status + "     (hold Z to throw further)");
 
         if (charging)
         {
-            // (the bar only means something for the far throw, which goes further the longer it is held)
             float power = Mathf.Clamp01(chargeTimer / chargeTime);
-            if (FarThrow) GUI.Box(new Rect(10, Screen.height - 52, 200f * power, 12), GUIContent.none);
-            string cancelText = pad ? (ps ? "Let go to throw    L1 to cancel    hold L2 to change the arc" : "Let go to throw    LB to cancel    hold LT to change the arc")
-                                    : "Let go to throw    Esc to cancel";
-            GUI.Label(new Rect(220, Screen.height - 56, 400, 25), cancelText);
+            GUI.Box(new Rect(10, Screen.height - 52, 200f * power, 12), GUIContent.none);
+            GUI.Label(new Rect(220, Screen.height - 56, 300, 25), "Let go to throw    Right-click or Esc to cancel");
         }
     }
 }

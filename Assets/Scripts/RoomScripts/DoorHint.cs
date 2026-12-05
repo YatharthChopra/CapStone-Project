@@ -109,7 +109,7 @@ public class DoorHint : MonoBehaviour
         Vector3 tip = cam.WorldToScreenPoint(new Vector3(doorBounds.center.x, doorBounds.max.y + HeightAboveDoor, 0f));
         if (tip.z < 0f) return;
 
-        string key = HintTag.UsingController ? (GameControls.PlayStationPad ? "ps-triangle" : "Y") : "C";
+        string key = HintTag.UsingController ? "Y" : "C";
         HintTag.Draw(new Vector2(tip.x, tip.y), new string[] { key }, "Open the door", alpha);
     }
 }

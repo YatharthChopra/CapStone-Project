@@ -402,38 +402,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: Enemy (roaming) (1)
       objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: zoneEndA.x
-      value: 47.5305
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: zoneEndA.y
-      value: -2.4623733
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: zoneEndB.x
-      value: 51.357105
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: zoneEndB.y
-      value: -6.751227
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: useZoneEnds
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: useZoneEdges
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: zoneLeftEdge
-      value: 45.55007
-      objectReference: {fileID: 0}
-    - target: {fileID: 6846651030592917480, guid: 1b57b9cb6b9d58c44be49b9ba9a6cecc, type: 3}
-      propertyPath: zoneRightEdge
-      value: 53.337532
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

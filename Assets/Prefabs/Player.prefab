@@ -393,9 +393,9 @@ MonoBehaviour:
   tapTime: 0.2
   tapSpeed: 7
   tapAngle: 45
-  tapNoise: 1
-  quietNoise: 1.2
-  loudNoise: 2
+  tapNoise: 0.4
+  quietNoise: 0.5
+  loudNoise: 1.5
   dotSprite: {fileID: -2675244452250869674, guid: 04c7634b02944f448b5f96128bbeabd0, type: 3}
   dotCount: 16
 --- !u!114 &2450265085233999037

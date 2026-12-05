@@ -1,24 +1,20 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.DualShock;
 
 // Every key and button the game uses, in one place. Jasmine's control list is set up here, and the other
 // scripts just ask "was interact pressed?" so changing a key only ever means changing it in this file.
 //
 //   KEYBOARD                                    CONTROLLER
 //   Left / Right arrow   move                   D-pad left / right (or left stick)  move
-//   Up arrow             hide in an alcove      D-pad up (or stick up)              hide in an alcove
-//   Down arrow           crouch (Up stands      D-pad down (or stick down)          crouch (Up stands up again);
-//                        up again); also comes                                      also comes out of an alcove
-//                        out of an alcove
+//   Up arrow             hide in an alcove      D-pad up                            hide in an alcove
+//   Down arrow           crouch                 D-pad down                          crouch
 //   Space                swing the weapon       A / Cross                           swing the weapon
 //   Z                    throw (hold + release) X / Square                          throw
 //   X                    flashlight on / off    B / Circle                          flashlight on / off
 //   C                    interact               Y / Triangle                        interact
-//   S                    short / far throw      R2                                  short / far throw
+//   S                    change flashlight type R2                                  change flashlight type
 //   P                    pause                  Options / Start                     pause
-//                                               L2 (hold, while throwing)           change the arc of the throw
-//                        Esc                    L1                                  cancel a throw that is charging
+//                                               R1 / L1                             throw aim up / down
 //   Extras that are not on the list: Q = drop the held item (controller: L2), Left Ctrl = crouch
 //   (controller: left stick click), and the left stick moves too.
 //
@@ -36,67 +32,6 @@ public static class GameControls
 
     private static Keyboard Kb { get { return Keyboard.current; } }
     private static Gamepad Pad { get { return Gamepad.current; } }
-
-    // ---------------------------------------------------------------- the stick as up / down buttons
-
-    // Pushing the left stick up or down counts like pressing D-pad up or down (once per push).
-    // GameManager calls Tick every frame, so a push held from before can never count as a new one.
-    private static int stickFrame = -1;
-    private static bool stickUpHeld;
-    private static bool stickDownHeld;
-    private static bool stickUpPushed;     // true for the one frame the stick goes up
-    private static bool stickDownPushed;
-
-    public static void Tick()
-    {
-        UpdateStick();
-    }
-
-    private static void UpdateStick()
-    {
-        if (stickFrame == Time.frameCount) return;
-        stickFrame = Time.frameCount;
-
-        float y = Pad != null ? Pad.leftStick.y.ReadValue() : 0f;
-        bool up = y > StickDeadZone;
-        bool down = y < -StickDeadZone;
-
-        stickUpPushed = up && !stickUpHeld;
-        stickDownPushed = down && !stickDownHeld;
-        stickUpHeld = up;
-        stickDownHeld = down;
-    }
-
-    // The Down press is used up by something this frame (leaving an alcove), so it must not also crouch
-    private static int downUsedFrame = -1;
-    public static void UseDownPress()
-    {
-        downUsedFrame = Time.frameCount;
-    }
-
-    // ---------------------------------------------------------------- which controller
-
-    private static int checkedPadId = -1;
-    private static bool padIsPlayStation;
-
-    // True when the controller is a PlayStation one, so the tags and text can show Cross / Circle / Square / Triangle
-    public static bool PlayStationPad
-    {
-        get
-        {
-            Gamepad pad = Gamepad.current;
-            if (pad == null) return false;
-
-            if (pad.deviceId != checkedPadId)
-            {
-                checkedPadId = pad.deviceId;
-                string name = (pad.description.product + " " + pad.description.manufacturer + " " + pad.displayName).ToLowerInvariant();
-                padIsPlayStation = pad is DualShockGamepad || name.Contains("dualshock") || name.Contains("dualsense")
-                    || name.Contains("playstation") || name.Contains("wireless controller");
-            }
-            return padIsPlayStation;
-        }
-    }
 
     // ---------------------------------------------------------------- moving
 
@@ -144,90 +79,36 @@ public static class GameControls
         }
     }
 
-    // Down on its own (Down arrow, D-pad down or the stick pushed down)
-    private static bool DownPressedNow
-    {
-        get
-        {
-            UpdateStick();
-            return (Kb != null && Kb.downArrowKey.wasPressedThisFrame)
-                || (Pad != null && Pad.dpad.down.wasPressedThisFrame)
-                || stickDownPushed;
-        }
-    }
-
-    // Crouch (Down arrow, D-pad down or the stick pushed down). Standing up again is Up, see StandUpPressed.
-    public static bool CrouchPressed
+    // Crouch is held down (Down arrow or Left Ctrl)
+    public static bool CrouchHeld
     {
         get
         {
             if (Blocked) return false;
-            if (downUsedFrame == Time.frameCount) return false;   // that Down press already did something else
-            return DownPressedNow;
+            if (Kb != null)
+            {
+                if (Kb.leftCtrlKey.isPressed) return true;
+                if (Kb.downArrowKey.isPressed) return true;
+            }
+            if (Pad != null)
+            {
+                if (Pad.leftStickButton.isPressed) return true;
+                if (Pad.dpad.down.isPressed) return true;
+            }
+            return false;
         }
-    }
-
-    // Extra way to crouch: Left Ctrl or clicking the left stick switches between crouching and standing
-    public static bool CrouchTogglePressed
-    {
-        get
-        {
-            if (Blocked) return false;
-            return (Kb != null && Kb.leftCtrlKey.wasPressedThisFrame)
-                || (Pad != null && Pad.leftStickButton.wasPressedThisFrame);
-        }
-    }
-
-    // Up on its own (Up arrow, D-pad up or the stick pushed up)
-    private static bool UpPressedNow
-    {
-        get
-        {
-            UpdateStick();
-            return (Kb != null && Kb.upArrowKey.wasPressedThisFrame)
-                || (Pad != null && Pad.dpad.up.wasPressedThisFrame)
-                || stickUpPushed;
-        }
-    }
-
-    // Stand up from a crouch (Up), the same way Down comes out of an alcove
-    public static bool StandUpPressed
-    {
-        get
-        {
-            if (Blocked) return false;
-            if (upUsedFrame == Time.frameCount) return false;
-            return UpPressedNow;
-        }
-    }
-
-    // The Up press is used up by standing up this frame, so it must not also hide her in an alcove
-    private static int upUsedFrame = -1;
-    public static void UseUpPress()
-    {
-        upUsedFrame = Time.frameCount;
     }
 
     // ---------------------------------------------------------------- hiding and interacting
 
-    // Go into an alcove (Up arrow, D-pad up or the stick pushed up). Coming out is LeaveAlcovePressed.
+    // Hide in (or come out of) an alcove
     public static bool HidePressed
     {
         get
         {
             if (Blocked) return false;
-            if (upUsedFrame == Time.frameCount) return false;   // that Up press just stood her up from a crouch
-            return UpPressedNow;
-        }
-    }
-
-    // Come out of an alcove (Down, so she doesn't crouch in there)
-    public static bool LeaveAlcovePressed
-    {
-        get
-        {
-            if (Blocked) return false;
-            return DownPressedNow;
+            return (Kb != null && Kb.upArrowKey.wasPressedThisFrame)
+                || (Pad != null && Pad.dpad.up.wasPressedThisFrame);
         }
     }
 
@@ -261,7 +142,6 @@ public static class GameControls
         get
         {
             if (Blocked) return false;
-            if (PlayerThrow.Charging) return false;   // L2 changes the throw's arc while a throw is held, it doesn't drop
             return (Kb != null && Kb.qKey.wasPressedThisFrame)
                 || (Pad != null && Pad.leftTrigger.wasPressedThisFrame);
         }
@@ -293,18 +173,20 @@ public static class GameControls
         get
         {
             return (Kb != null && Kb.escapeKey.wasPressedThisFrame)
-                || (Pad != null && Pad.leftShoulder.wasPressedThisFrame);   // L1 / LB
+                || (Pad != null && Pad.selectButton.wasPressedThisFrame);
         }
     }
 
-    // Controller only: holding L2 raises the arc of the throw (+1), for the short and the far throw. When it reaches
-    // the top it starts again from the bottom, so holding it lets her pick any height. (L1 is the cancel button.)
+    // Controller only: R1 aims the throw higher (+1), L1 aims it lower (-1)
     public static float ThrowAimAdjust
     {
         get
         {
             if (Pad == null) return 0f;
-            return Pad.leftTrigger.ReadValue() > 0.3f ? 1f : 0f;
+            float adjust = 0f;
+            if (Pad.rightShoulder.isPressed) adjust += 1f;
+            if (Pad.leftShoulder.isPressed) adjust -= 1f;
+            return adjust;
         }
     }
 
@@ -320,8 +202,7 @@ public static class GameControls
         }
     }
 
-    // Switch the throw between the short one and the far one (S, or R2 on a controller)
-    public static bool ThrowModePressed
+    public static bool FlashlightTypePressed
     {
         get
         {

@@ -36,7 +36,7 @@ public class GameManager : MonoBehaviour
 
     // ---------------------------------------------------------------- pausing
 
-    // The pause key (P, or Options / Start on a controller) freezes the game and shows a "Paused" message
+    // The pause key (A, or Options / Start on a controller) freezes the game and shows a "Paused" message
     public static bool IsPaused { get; private set; }
 
     private void OnEnable()
@@ -57,8 +57,6 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        GameControls.Tick();   // keeps track of the stick pushes (see GameControls)
-
         if (!GameControls.PausePressed) return;
 
         if (IsPaused)
@@ -84,9 +82,7 @@ public class GameManager : MonoBehaviour
     {
         if (!IsPaused) return;
 
-        // Say the button of the controller that is being used (Start on an Xbox one, Options on a PlayStation one)
-        string key = HintTag.UsingController ? (GameControls.PlayStationPad ? "Options" : "Start") : "P";
-        GUI.Box(new Rect(Screen.width / 2f - 140f, Screen.height / 2f - 40f, 280f, 80f), "PAUSED\n\nPress " + key + " to resume");
+        GUI.Box(new Rect(Screen.width / 2f - 120f, Screen.height / 2f - 40f, 240f, 80f), "PAUSED\n\nPress A (or Start) to resume");
     }
 
     // ---------------------------------------------------------------- finding the player
@@ -141,11 +137,6 @@ public class GameManager : MonoBehaviour
     {
         DoorHintDone = false;
         hintsDone.Clear();
-        FlashlightScript.StartsOn = true;   // the flashlight starts switched on again in a new run
-        PlayerThrow.FarThrow = false;       // ...and the throw goes back to the short one
-        PlayerThrow.HasCancelled = false;   // (the cancel and arc lessons show again too)
-        PlayerThrow.HasAimed = false;
-        PlayerThrow.Unlocked = true;        // (StartGame locks it again for a new game)
     }
 
     public string CheckpointScene { get; private set; } = "";

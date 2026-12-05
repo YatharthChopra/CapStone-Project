@@ -50,20 +50,18 @@ public class HidingScript : MonoBehaviour
         if (NearHidingPlace)
         {
             // this checks if they are near a hiding place
-            // (changed: Up only goes IN to an alcove, and Down comes OUT, so she doesn't crouch inside it)
-            if (!hiding)
+            if (GameControls.HidePressed)
             {
-                // (while she is crouched, Up stands her up first, so it doesn't also hide her)
-                if (GameControls.HidePressed && !GetComponent<PlayerMovement>().IsCrouching)
+                // when they press e it toggles their hiding state
+                if (hiding)
                 {
-                    GetComponent<PlayerMovement>().StandUpForAlcove();
+                    Unhide();
+                }
+                else
+                {
                     Hide();
                 }
-            }
-            else if (!crouchHiding && GameControls.LeaveAlcovePressed)
-            {
-                Unhide();
-                GameControls.UseDownPress();   // this Down press must not also make her crouch
+                    
             }
 
         }
