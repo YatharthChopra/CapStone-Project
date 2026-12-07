@@ -45,6 +45,24 @@ EditorBuildSettings:
     path: Assets/Scenes/Floor 1/Lobby & Storage/Floor1_Lobby.unity
     guid: e49a013d434af38469365801fa9512a0
   - enabled: 1
+    path: Assets/Scenes/Tutorial/Tut_Floor3_Hall.unity
+    guid: 6bf5c5ccb3c8be843b25805bda5e5425
+  - enabled: 1
+    path: Assets/Scenes/Tutorial/Nin's Appartment/Tut_Apt_Bedroom.unity
+    guid: cf563e93e9230684b9241bef47a75802
+  - enabled: 1
+    path: Assets/Scenes/Tutorial/Nin's Appartment/Tut_Apt_Closet.unity
+    guid: 9938d194a15a141449d67d62b4cbe5e9
+  - enabled: 1
+    path: Assets/Scenes/Tutorial/Nin's Appartment/Tut_Apt_Kitchen.unity
+    guid: 4fc20b6dcb77e264ea81f16375af5b71
+  - enabled: 1
+    path: Assets/Scenes/Tutorial/Nin's Appartment/Tut_Apt_LivingRoom.unity
+    guid: 264d68f9325dff047b59ed6a3a82cd6d
+  - enabled: 1
+    path: Assets/Scenes/Tutorial/Nin's Appartment/Tut_Apt_Washroom.unity
+    guid: 9f614558c270010489ba57a678371d28
+  - enabled: 1
     path: Assets/Scenes/Floor 1/Lobby & Storage/Floor1_Storage.unity
     guid: 922e5b898a7ac9842bddd6120ef174b1
   - enabled: 1
@@ -107,6 +125,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Playtest/Playtest_Playground.unity
     guid: a8f0d9d4fb26cd94fab7608e567cb2b3
+  - enabled: 1
+    path: Assets/Scenes/Tutorial/Tut_Elevator.unity
+    guid: ba1cf1b42e55b6f4bbc4e47157b7ff9f
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

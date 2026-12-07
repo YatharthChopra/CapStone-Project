@@ -4,7 +4,7 @@ using UnityEngine.Rendering.Universal;
 public class FlashlightScript : MonoBehaviour
 {
     // i should make a manager so that the scripts aren't all calling their own updates.
-    bool flashlightOn = true;
+    public bool flashlightOn = true;
     private GameObject flashlightObject;
     private BoxCollider2D body;
 

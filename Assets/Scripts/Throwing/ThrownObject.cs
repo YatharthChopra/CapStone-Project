@@ -11,13 +11,16 @@ public class ThrownObject : MonoBehaviour
     private float loudness = 1f;
     private bool landed;
     private Rigidbody2D body;
-    private Vector2 gravity = Physics2D.gravity;   // which way (and how hard) it is pulled down
+    private Vector2 gravity; // which way (and how hard) it is pulled down
 
     // Called by PlayerThrow right after the object is created.
     // "downDirection" is the way Nin's gravity pulls. That is not always the bottom of the screen: on Floor 4 she
     // walks on ceilings and around curves, and a thrown object has to fall toward the same floor she stands on.
+
     public void Launch(Vector2 velocity, float noiseLoudness, Collider2D thrower, Vector2 downDirection)
     {
+        gravity = Physics2D.gravity;
+
         loudness = noiseLoudness;
 
         body = GetComponent<Rigidbody2D>();

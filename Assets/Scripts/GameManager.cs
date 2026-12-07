@@ -134,7 +134,7 @@ public class GameManager : MonoBehaviour
     // The other "how to play" tags (walk, throw, hide, crouch) that Nin has already learned this run. See ControlHints.
     private HashSet<string> hintsDone = new HashSet<string>();
     public bool IsHintDone(string hintName) { return hintsDone.Contains(hintName); }
-    public void MarkHintDone(string hintName) { hintsDone.Add(hintName); }
+    public void MarkHintDone(string hintName) { hintsDone.Add(hintName); /*Debug.Log(hintName);*/ }
 
     // A new run (main menu) shows every hint again
     public void ResetHints()

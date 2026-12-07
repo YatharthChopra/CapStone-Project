@@ -7,7 +7,7 @@ public static class GameFlow
 {
     // These must match the scene file names exactly.
     public const string MainMenuScene = "MainMenu";
-    public const string GameScene = "Apt_Bedroom";   // the first room Nin starts in
+    public const string GameScene = "Tut_Apt_Bedroom";   // the first room Nin starts in
     public const string GameOverScene = "GameOver";
     public const string EndScene = "TheEnd";
 

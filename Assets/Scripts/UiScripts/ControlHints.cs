@@ -41,6 +41,8 @@ public class ControlHints : MonoBehaviour
     private const int TakeIndex = 8;
     private const int HintCount = 9;
 
+    private const string TutorialScenePrefix = "Tut_";
+
     private const string ApartmentScenePrefix = "Apt_";   // Nin's apartment rooms
     private const string BedroomScene = "Apt_Bedroom";     // only teaches walking and the flashlight
     // Nin takes the throwable here (at the sink). Taking it switches throwing on and starts the throw lessons.
@@ -163,6 +165,8 @@ public class ControlHints : MonoBehaviour
 
     private void CheckHints(GameManager manager)
     {
+        string sceneName = SceneManager.GetActiveScene().name;
+
         // Learning things: these count even while no tag is showing
         if (PlayerThrow.Unlocked && GameControls.ThrowPressed) manager.MarkHintDone(ThrowName);
 
@@ -173,7 +177,8 @@ public class ControlHints : MonoBehaviour
         if (nearCrouchBox && GameManager.Player.IsCrouching) manager.MarkHintDone(CrouchName);
 
         // Once the flashlight has been switched off the flashlight tag is not needed any more
-        if (!FlashlightScript.StartsOn) manager.MarkHintDone(FlashlightName);
+        
+        if (nin.GetComponent<FlashlightScript>().flashlightOn && sceneName == "Tut_Apt_LivingRoom") manager.MarkHintDone(FlashlightName);
 
         // She has learned to switch the throw, to cancel one, and to change its arc
         if (PlayerThrow.FarThrow) manager.MarkHintDone(FarName);
@@ -227,10 +232,11 @@ public class ControlHints : MonoBehaviour
 
         // Walking, the flashlight and throwing are taught in Nin's apartment, and the throw again in the hall outside
         // (for anyone who skipped it)
-        string sceneName = SceneManager.GetActiveScene().name;
+        
+        bool inTutorial = sceneName.StartsWith(TutorialScenePrefix);
         bool inApartment = sceneName.StartsWith(ApartmentScenePrefix);
         bool inHall = sceneName == HallScene;
-        if (!inApartment && !inHall) return;
+        if (!inApartment && !inHall && !inTutorial) return;
 
         if (inHall) manager.MarkHintDone(WalkName);   // she has walked by now
 
@@ -256,10 +262,19 @@ public class ControlHints : MonoBehaviour
             return;
         }
 
+        if (!(manager.IsHintDone(FlashlightName) || sceneName == "Tut_Apt_LivingRoom")) return;
+
+
+        if (ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
+        // here is where to put the hints.
+
+
+
         // Next the flashlight: how to switch it off. This is taught first, in the bedroom (and it carries on into the
         // next room if she walks out before she has done it, until it has shown for long enough).
         // (the hall skips this one, so it goes straight to the throw, which is what the Shadow there is about)
-        if (!inHall && ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
+
+        //if (!inHall && ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
 
         // The bedroom only teaches walking and the flashlight. The throw lessons come after it, in the living room
         // (the room with the doors to everywhere else). They carry on in the other rooms of the apartment, one after
