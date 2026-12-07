@@ -131,10 +131,14 @@ public class GameManager : MonoBehaviour
     // (Not cleared by ForgetEverything, so dying and retrying does not bring it back. Going to the main menu clears it.)
     public bool DoorHintDone { get; set; }
 
+    public bool LivingRoomLightOn { get; set; }
+
+    public bool IsHintShowing { get; set; }
+
     // The other "how to play" tags (walk, throw, hide, crouch) that Nin has already learned this run. See ControlHints.
     private HashSet<string> hintsDone = new HashSet<string>();
     public bool IsHintDone(string hintName) { return hintsDone.Contains(hintName); }
-    public void MarkHintDone(string hintName) { hintsDone.Add(hintName); /*Debug.Log(hintName);*/ }
+    public void MarkHintDone(string hintName) { IsHintShowing = false; hintsDone.Add(hintName); /*Debug.Log(hintName);*/ }
 
     // A new run (main menu) shows every hint again
     public void ResetHints()
@@ -232,5 +236,10 @@ public class GameManager : MonoBehaviour
         copy.gameObject.SetActive(false);
         copy.SetUsesLeft(original.UsesLeft);
         return copy;
+    }
+    
+    private void TutorialLoading()
+    {
+
     }
 }

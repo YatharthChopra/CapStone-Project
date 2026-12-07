@@ -7,10 +7,13 @@ public class LightSwitch : MonoBehaviour
     public bool StartingState;
     [SerializeField] private bool currentState;
     private bool InTrigger = false;
+    private GameManager gameManager = GameManager.Instance;
     void Start()
     {
+        StartingState = gameManager.LivingRoomLightOn;
         currentState = StartingState;
         TurnOnLight(currentState);
+        
     }
 
     // Update is called once per frame
@@ -20,6 +23,7 @@ public class LightSwitch : MonoBehaviour
         {
             if (GameControls.InteractPressed)
             {
+                if(!gameManager.IsHintDone("lightswitch")) gameManager.MarkHintDone("lightswitch");
                 currentState = !currentState;
                 TurnOnLight(currentState);
             }
@@ -30,6 +34,7 @@ public class LightSwitch : MonoBehaviour
     {
         if (collision.tag == "Player")
         {
+            if (!gameManager.IsHintDone("flashlightOn")) gameManager.MarkHintDone("flashlightOn");
             InTrigger = true;
         }
     }
@@ -45,6 +50,7 @@ public class LightSwitch : MonoBehaviour
     private void TurnOnLight(bool state)
     {
         Light.SetActive(state);
+        gameManager.LivingRoomLightOn = state;
     }
 
     public void GmStateChange(bool newState)

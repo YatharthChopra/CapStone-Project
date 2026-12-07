@@ -4,13 +4,13 @@ using UnityEngine.Rendering.Universal;
 public class FlashlightScript : MonoBehaviour
 {
     // i should make a manager so that the scripts aren't all calling their own updates.
-    public bool flashlightOn = true;
+    public bool flashlightOn = false;
     private GameObject flashlightObject;
     private BoxCollider2D body;
 
     // Whether the flashlight is on when a room loads. If the player switches it off it stays off in the next rooms
     // (a new run from the main menu switches it back on, see GameManager.ResetHints). Also read by ControlHints.
-    public static bool StartsOn = true;
+    public static bool StartsOn = false;
 
     // The flashlight is held at this fraction of Nin's height, up from her feet (about hand height).
     // It is worked out from her collider, so it stays right when she is resized or crouches.

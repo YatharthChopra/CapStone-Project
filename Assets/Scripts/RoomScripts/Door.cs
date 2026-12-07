@@ -23,6 +23,7 @@ public class Door : MonoBehaviour
     // Nin's apartment rooms are all named Apt_Something
     private const string ApartmentScenePrefix = "Apt_";
 
+    private const string TutorialScenePrefix = "Tut_";
     // A ToolLock calls this when the right tool has been used (e.g. the wrench on the panel)
     public void Unlock()
     {
@@ -48,8 +49,9 @@ public class Door : MonoBehaviour
 
         // In Nin's apartment the doors teach the player how to use them (until they have left the apartment once)
         bool inApartment = gameObject.scene.name.StartsWith(ApartmentScenePrefix);
+        bool inTutorial = gameObject.scene.name.StartsWith(TutorialScenePrefix);
         bool hintAlreadyDone = GameManager.Instance != null && GameManager.Instance.DoorHintDone;
-        if (inApartment && !hintAlreadyDone && GetComponent<DoorHint>() == null) gameObject.AddComponent<DoorHint>();
+        if (inTutorial && !hintAlreadyDone && GetComponent<DoorHint>() == null) gameObject.AddComponent<DoorHint>();
     }
 
     private void Update()
@@ -75,7 +77,7 @@ public class Door : MonoBehaviour
 
         AudioManager.Play(SoundId.DoorOpen);
         // Going out of the apartment: the "press C" hint has done its job, so it never comes back this run
-        if (!targetScene.StartsWith(ApartmentScenePrefix) && GameManager.Instance != null) GameManager.Instance.DoorHintDone = true;
+        if (!targetScene.StartsWith(TutorialScenePrefix) && GameManager.Instance != null) GameManager.Instance.DoorHintDone = true;
 
         // Nin plays her door or stairs animation first, then the room loads
         NinActions.UseDoor(gameObject.scene.name, targetScene, transform.position,

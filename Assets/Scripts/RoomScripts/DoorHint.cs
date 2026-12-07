@@ -74,6 +74,7 @@ public class DoorHint : MonoBehaviour
         if (GameManager.Instance == null || GameManager.Instance.DoorHintDone) return false;
         if (GameManager.IsPaused) return false;
         if (!door.IsUsable) return false;
+        if(GameManager.Instance.IsHintShowing) return false;
 
         PlayerAnimator animator = GameManager.PlayerAnimator;
         return animator == null || !animator.IsDead;

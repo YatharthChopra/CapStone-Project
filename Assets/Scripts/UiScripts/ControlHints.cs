@@ -29,6 +29,9 @@ public class ControlHints : MonoBehaviour
     private const string FarName = "far";
     private const string CancelName = "cancel";
     private const string AimName = "aim";
+    private const string FlashLightNameOn = "flashlightOn";
+    private const string LightSwitchOff = "lightswitch";
+    private const string ProgressName = "exitApt";
 
     private const int WalkIndex = 0;
     private const int ThrowIndex = 1;
@@ -39,7 +42,12 @@ public class ControlHints : MonoBehaviour
     private const int CancelIndex = 6;
     private const int AimIndex = 7;
     private const int TakeIndex = 8;
-    private const int HintCount = 9;
+    
+    private const int FlashlightOnIndex = 9;
+    private const int LightSwitchIndex = 10;
+    private const int ProgressIndex = 11;
+
+    private const int HintCount = 12;
 
     private const string TutorialScenePrefix = "Tut_";
 
@@ -53,7 +61,7 @@ public class ControlHints : MonoBehaviour
     private const float TakeHeight = 3.4f;                      // how high above the floor the tag floats
     // The Floor 3 hall just outside the apartment has the first Wandering Shadow. A player who rushed through the
     // apartment has to learn the throw here, before they reach it.
-    private const string HallScene = "Floor3_Hall";
+    private const string HallScene = "Tut_Floor3_Hall";
     private const float LessonShowLimit = 20f;             // each lesson tag stays up at most this long in total
     private const float HallLessonShowLimit = 45f;         // ...and in the hall it gets longer, because the Shadow is there
     private const float WalkShowDelay = 0.8f;             // seconds after the room loads before the walk tag appears
@@ -115,6 +123,9 @@ public class ControlHints : MonoBehaviour
 
         // Back at the main menu: a new run is coming, so every lesson gets its full time again
         if (scene.name == GameFlow.MainMenuScene) lessonTime = new float[HintCount];
+
+        // checks if this is the Tutorial livingroom scene
+        if (scene.name == "Tut_Apt_LivingRoom") anchor[LightSwitchIndex] = FindAnyObjectByType<LightSwitch>().transform.position + Vector3.up;
     }
 
     private void Update()
@@ -178,7 +189,7 @@ public class ControlHints : MonoBehaviour
 
         // Once the flashlight has been switched off the flashlight tag is not needed any more
         
-        if (nin.GetComponent<FlashlightScript>().flashlightOn && sceneName == "Tut_Apt_LivingRoom") manager.MarkHintDone(FlashlightName);
+        if (!nin.GetComponent<FlashlightScript>().flashlightOn && sceneName == "Tut_Apt_LivingRoom" && manager.IsHintDone(LightSwitchOff)) manager.MarkHintDone(FlashlightName);
 
         // She has learned to switch the throw, to cancel one, and to change its arc
         if (PlayerThrow.FarThrow) manager.MarkHintDone(FarName);
@@ -188,7 +199,9 @@ public class ControlHints : MonoBehaviour
         // No tags while paused, while Nin is dead, or while the door tag is up
         PlayerAnimator animator = GameManager.PlayerAnimator;
         bool dead = animator != null && animator.IsDead;
-        if (GameManager.IsPaused || dead || DoorHint.IsShowing) return;
+        if (GameManager.IsPaused || dead ) return;
+
+        //if (DoorHint.IsShowing) return;
 
         Collider2D ninCollider = GameManager.PlayerCollider;
         if (ninCollider == null) return;
@@ -230,6 +243,7 @@ public class ControlHints : MonoBehaviour
             return;
         }
 
+        
         // Walking, the flashlight and throwing are taught in Nin's apartment, and the throw again in the hall outside
         // (for anyone who skipped it)
         
@@ -262,27 +276,30 @@ public class ControlHints : MonoBehaviour
             return;
         }
 
-        if (!(manager.IsHintDone(FlashlightName) || sceneName == "Tut_Apt_LivingRoom")) return;
+        if (!(manager.IsHintDone(FlashLightNameOn) || sceneName == "Tut_Apt_LivingRoom")) return;
 
 
-        if (ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
+        if (ShowLesson(manager, FlashLightNameOn, FlashlightOnIndex, aboveNin)) return;
         // here is where to put the hints.
 
-
+        // this is for the lightswitch prompt.
+        if (ShowLesson(manager,LightSwitchOff,LightSwitchIndex, anchor[LightSwitchIndex])) return;
 
         // Next the flashlight: how to switch it off. This is taught first, in the bedroom (and it carries on into the
         // next room if she walks out before she has done it, until it has shown for long enough).
         // (the hall skips this one, so it goes straight to the throw, which is what the Shadow there is about)
 
-        //if (!inHall && ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
+        if (!inHall && ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
 
+        if(!inHall && ShowLesson(manager, ProgressName, ProgressIndex, new Vector3(8,6.8f,0))) return;
         // The bedroom only teaches walking and the flashlight. The throw lessons come after it, in the living room
         // (the room with the doors to everywhere else). They carry on in the other rooms of the apartment, one after
         // the other, and again in the hall outside, so she has been told all of it before she meets the Shadow.
         if (sceneName == BedroomScene) return;
         if (sceneTime < ThrowShowDelay) return;
         if (!PlayerThrow.Unlocked) return;   // nothing to teach until she has taken the throwable
-
+        if (sceneName.StartsWith("Tut_Apt")) return;
+        
         if (ShowLesson(manager, ThrowName, ThrowIndex, aboveNin)) return;      // 1. the (short) throw
         if (ShowLesson(manager, FarName, FarIndex, aboveNin)) return;          // 2. switching to the far throw
         if (ShowLesson(manager, CancelName, CancelIndex, aboveNin)) return;    // 3. cancelling a throw
@@ -311,7 +328,11 @@ public class ControlHints : MonoBehaviour
     private bool ShowLesson(GameManager manager, string name, int index, Vector3 point)
     {
         float limit = SceneManager.GetActiveScene().name == HallScene ? HallLessonShowLimit : LessonShowLimit;
+        
         if (manager.IsHintDone(name) || lessonTime[index] >= limit) return false;
+
+        if (name == "exitApt") { limit = 10f; }
+        else { manager.IsHintShowing = true; }
 
         wanted[index] = true;
         anchor[index] = point;
@@ -372,6 +393,13 @@ public class ControlHints : MonoBehaviour
         DrawHint(cam, HideIndex, new string[] { "^" }, "Hide in the alcove (down to leave)");
         DrawHint(cam, CrouchIndex, new string[] { "v" }, "Crouch to hide behind it (up to stand)");
         DrawHint(cam, FlashlightIndex, new string[] { pad ? (ps ? "ps-circle" : "B") : "X" }, "Turn the flashlight off");
+
+        DrawHint(cam, FlashlightOnIndex, new string[] { pad ? (ps ? "ps-circle" : "B") : "X" }, "Turn on the flashlight and find the light switch");
+
+        DrawHint(cam, LightSwitchIndex, new string[] { pad ? (ps ? "ps-triangle" : "Y") : "C" }, "Turn On The Lights");
+
+        DrawHint(cam, ProgressIndex, new string[] {">"}, "Head right to leave your appartment");
+        
     }
 
     private void DrawHint(Camera cam, int index, string[] keys, string words)
