@@ -15,6 +15,8 @@ public class GlaringEyes : EnemyBase
 
     [SerializeField] private State state = State.Idle;
 
+    
+
     // The audio manager reads this to decide when to play the tense music
     public State CurrentState { get { return state; } }
 
@@ -33,6 +35,9 @@ public class GlaringEyes : EnemyBase
     [SerializeField] private float stareDetectionPerSecond = 15f;
     // After the player hides it keeps staring at the spot this long before it calms down
     [SerializeField] private float loseSightTime = 1.5f;
+
+
+    [SerializeField] private bool IsNpc = false; // this is for the npc characters in the tutorial. who are derivative of the glaring eyes
 
     private const float GiveUpDistance = 20f;      // it also gives up if the player gets this far away
 
@@ -70,7 +75,7 @@ public class GlaringEyes : EnemyBase
         SetConeActive(true);
 
         // The drawings (loaded from Resources, so the prefab doesn't need changing)
-        if (GetComponent<GlaringEyeAnimator>() == null) gameObject.AddComponent<GlaringEyeAnimator>();
+        if (GetComponent<GlaringEyeAnimator>() == null && !IsNpc) gameObject.AddComponent<GlaringEyeAnimator>();
 
         WorkOutGazeDirections();
         ChangeState(State.Idle);

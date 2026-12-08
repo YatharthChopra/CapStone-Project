@@ -207,6 +207,10 @@ public class ControlHints : MonoBehaviour
         if (ninCollider == null) return;
         Vector3 aboveNin = new Vector3(ninCollider.bounds.center.x, ninCollider.bounds.max.y + HeightAboveHead, 0f);
 
+        bool inTutorial = sceneName.StartsWith(TutorialScenePrefix);
+
+        if (!inTutorial) return;
+
         // In the apartment kitchen, at the sink: "Take it". This is how Nin gets something to throw.
         if (!PlayerThrow.Unlocked && SceneManager.GetActiveScene().name == KitchenScene)
         {
@@ -247,9 +251,10 @@ public class ControlHints : MonoBehaviour
         // Walking, the flashlight and throwing are taught in Nin's apartment, and the throw again in the hall outside
         // (for anyone who skipped it)
         
-        bool inTutorial = sceneName.StartsWith(TutorialScenePrefix);
+        
         bool inApartment = sceneName.StartsWith(ApartmentScenePrefix);
         bool inHall = sceneName == HallScene;
+        bool OutOfBedroom = sceneName == "Tut_Floor1_Lobby" || sceneName == "Tut_Elevator";
         if (!inApartment && !inHall && !inTutorial) return;
 
         if (inHall) manager.MarkHintDone(WalkName);   // she has walked by now
@@ -291,15 +296,17 @@ public class ControlHints : MonoBehaviour
 
         if (!inHall && ShowLesson(manager, FlashlightName, FlashlightIndex, aboveNin)) return;
 
-        if(!inHall && ShowLesson(manager, ProgressName, ProgressIndex, new Vector3(8,6.8f,0))) return;
+        if(!inHall && !OutOfBedroom && ShowLesson(manager, ProgressName, ProgressIndex, new Vector3(8,6.8f,0))) return;
         // The bedroom only teaches walking and the flashlight. The throw lessons come after it, in the living room
         // (the room with the doors to everywhere else). They carry on in the other rooms of the apartment, one after
         // the other, and again in the hall outside, so she has been told all of it before she meets the Shadow.
         if (sceneName == BedroomScene) return;
         if (sceneTime < ThrowShowDelay) return;
-        if (!PlayerThrow.Unlocked) return;   // nothing to teach until she has taken the throwable
+        //if (!PlayerThrow.Unlocked) return;   // nothing to teach until she has taken the throwable
         if (sceneName.StartsWith("Tut_Apt")) return;
-        
+
+        if (!manager.IsHintDone(CrouchName)) return;
+
         if (ShowLesson(manager, ThrowName, ThrowIndex, aboveNin)) return;      // 1. the (short) throw
         if (ShowLesson(manager, FarName, FarIndex, aboveNin)) return;          // 2. switching to the far throw
         if (ShowLesson(manager, CancelName, CancelIndex, aboveNin)) return;    // 3. cancelling a throw

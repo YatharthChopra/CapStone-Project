@@ -7,10 +7,10 @@ public static class GameFlow
 {
     // These must match the scene file names exactly.
     public const string MainMenuScene = "MainMenu";
-    public const string GameScene = "Tut_Apt_Bedroom";   // the first room Nin starts in
+    public const string GameScene = "Apt_Bedroom";
     public const string GameOverScene = "GameOver";
     public const string EndScene = "TheEnd";
-
+    public const string TutorialScene = "Tut_Apt_Bedroom";   // the first room Nin starts in
     // Scenes where the level winds up and down instead of being flat.
     // In these gravity is turned off and W/S move the player up and down.
     // To add another level like this, just add its scene name to the list.
@@ -38,6 +38,12 @@ public static class GameFlow
     {
         GameManager.Instance.ForgetEverything();   // no checkpoint, and Nin starts empty-handed
         NextSpawnId = "Start";
+        NinActions.WakeInBedNextRoom();
+        LoadScene(TutorialScene);
+    }
+
+    public static void StartRealGame()
+    {
         NinActions.WakeInBedNextRoom();
         LoadScene(GameScene);
     }

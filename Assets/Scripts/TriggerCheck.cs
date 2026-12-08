@@ -17,7 +17,7 @@ public class TriggerCheck : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        Debug.Log("collided");
+        //Debug.Log("collided");
         rotScript.SmallHitboxTriggerd(collision);
     }
 }
